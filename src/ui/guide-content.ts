@@ -1,6 +1,6 @@
 import type { AppView } from '../domain/types'
 
-export type GuideId = Exclude<AppView, 'guides' | 'legal' | 'partnerships'> | 'optimizer' | 'theorizer' | 'rotation' | 'overview' | 'forte' | 'backup'
+export type GuideId = Exclude<AppView, 'guides' | 'legal' | 'partnerships' | 'resource-calculator'> | 'optimizer' | 'theorizer' | 'rotation' | 'overview' | 'forte' | 'backup'
 export type GuideCounts = { echoes: number; weapons: number; characters: number; teams: number }
 export interface GuideStep {
   title: string

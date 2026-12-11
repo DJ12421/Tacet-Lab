@@ -25,6 +25,7 @@ const InventoryView = lazy(() => import('./InventoryView').then(({ InventoryView
 const WeaponInventory = lazy(() => import('./OwnedInventoryView').then(({ WeaponInventory }) => ({ default: WeaponInventory })))
 const PartnershipsView = lazy(() => import('./PartnershipsView').then(({ PartnershipsView }) => ({ default: PartnershipsView })))
 const PrivacyLegalView = lazy(() => import('./PrivacyLegalView').then(({ PrivacyLegalView }) => ({ default: PrivacyLegalView })))
+const ResourceCalculatorView = lazy(() => import('./ResourceCalculatorView').then(({ ResourceCalculatorView }) => ({ default: ResourceCalculatorView })))
 const ScannerView = lazy(() => import('./ScannerView').then(({ ScannerView }) => ({ default: ScannerView })))
 const TeamsView = lazy(() => import('./TeamsView').then(({ TeamsView }) => ({ default: TeamsView })))
 const sidebarIconRoot = `${import.meta.env.BASE_URL}sidebar-icons/`
@@ -36,10 +37,11 @@ const nav: NavItem[] = [
   { view: 'weapons', label: 'Weapons', icon: 'weapons.svg' },
   { view: 'characters', label: 'Characters', icon: 'characters.svg' },
   { view: 'teams', label: 'Teams', icon: 'teams.webp' },
-  { view: 'scanner', label: 'Scanner', legacyIcon: 'scan' }
+  { view: 'scanner', label: 'Scanner', legacyIcon: 'scan' },
+  { view: 'resource-calculator', label: 'Resource Calculator', legacyIcon: 'calculator' }
 ]
 const mobilePrimaryNav = nav.filter((item) => ['dashboard', 'echoes', 'characters', 'teams'].includes(item.view))
-const mobileMoreNav = (['weapons', 'archive', 'scanner'] as AppView[]).flatMap((view) => nav.find((item) => item.view === view) ?? [])
+const mobileMoreNav = (['weapons', 'archive', 'scanner', 'resource-calculator'] as AppView[]).flatMap((view) => nav.find((item) => item.view === view) ?? [])
 const sidebarPinStorageKey = 'tacet-lab-sidebar-pinned'
 const themes: AppSettings['theme'][] = ['spectro', 'glacio', 'fusion', 'electro', 'aero', 'havoc', 'light', 'custom']
 const customThemeLabels: Record<keyof CustomThemeColors, string> = { accent: 'Accent', mint: 'Mint', background: 'Background', surface: 'Panels', text: 'Text' }
@@ -53,6 +55,7 @@ const viewPaths: Record<AppView, string> = {
   dashboard: '',
   archive: 'archive',
   scanner: 'scanner',
+  'resource-calculator': 'resource-calculator',
   echoes: 'echoes',
   weapons: 'weapons',
   characters: 'characters',
@@ -213,7 +216,7 @@ export default function App() {
   }, [settingsOpen])
   const sidebarOpen = sidebarPinned || (sidebarOpenOverride ?? view === 'dashboard')
   const sidebarReserved = sidebarPinned || (view === 'dashboard' && sidebarOpenOverride !== false)
-  const mobileMoreActive = ['weapons', 'archive', 'scanner', 'guides', 'partnerships', 'legal'].includes(view)
+  const mobileMoreActive = mobileMoreNav.some((item) => item.view === view) || ['guides', 'partnerships', 'legal'].includes(view)
   useBodyScrollLock(mobileMoreOpen)
 
   useEffect(() => {
@@ -436,6 +439,7 @@ export default function App() {
         {view === 'dashboard' && <HomeView echoes={data.echoes} characters={data.characters} weapons={data.weapons} builds={data.builds} teams={data.teams} roverGender={data.settings.roverGender} navigate={setView}/>}
         {view === 'archive' && <ArchiveView roverGender={data.settings.roverGender} tab={route.archiveTab ?? 'characters'} onTabChange={(archiveTab) => setRoute({ view: 'archive', archiveTab })}/>}
         {view === 'scanner' && <ScannerView echoes={data.echoes} refresh={data.refresh} onSessionRiskChange={setScannerSessionAtRisk}/>}
+        {view === 'resource-calculator' && <ResourceCalculatorView roverGender={data.settings.roverGender}/>}
         {view === 'echoes' && <InventoryView echoes={data.echoes} builds={data.builds} equippedLoadouts={data.equippedLoadouts} characters={data.characters} refresh={data.refresh} openScanner={() => setView('scanner')}/>}
         {view === 'weapons' && <WeaponInventory owned={data.weapons} characters={data.characters} builds={data.builds} equippedLoadouts={data.equippedLoadouts} refresh={data.refresh} weaponIdentifier={route.weapon} onWeaponChange={(weapon) => setRoute({ view: 'weapons', weapon: weapon?.id })}/>}
         {view === 'characters' && <CharacterInventory owned={data.characters} weapons={data.weapons} echoes={data.echoes} builds={data.builds} equippedLoadouts={data.equippedLoadouts} theorycraftBuilds={data.theorycraftBuilds} teams={data.teams} settings={data.settings} roverGender={data.settings.roverGender} refresh={data.refresh} characterIdentifier={route.character} onCharacterChange={(entry) => setRoute({ view: 'characters', character: entry ? characterSlug(entry.name) : undefined })}/>}

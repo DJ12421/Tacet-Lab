@@ -6,6 +6,7 @@ import { generatedSonataCatalog as sonataCatalog, generatedSonataIconSources } f
 import { generatedWeaponCatalog as weaponCatalog } from '../game-data/weapons.generated'
 import { pendingMechanics } from '../game-data/review-status.generated'
 import { getSettings } from '../storage/database'
+import { ArchiveCharacterCard, ArchiveWeaponCard, CatalogImage, ElementIcon, elementSonatas } from './ArchiveEntryCard'
 import { ElementFilterIcon, FilterChips, Icon, PageHeader } from './components'
 import { SonataPicker } from './SonataPicker'
 import { statIconSource, weaponStatIconSource } from './stat-icons'
@@ -55,20 +56,6 @@ const categoryOptionsFor = (tab: ArchiveTab) => tab === 'characters' ? character
 const rarityOptionsFor = (tab: ArchiveTab) => tab === 'characters' ? characterRarities : tab === 'weapons' ? weaponRarities : []
 const isSelectedGenderVariant = (entry: (typeof characterCatalog)[number], gender: 'male' | 'female') =>
   !entry.gender || !characterCatalog.some((candidate) => candidate.id !== entry.id && candidate.name === entry.name && candidate.gender !== entry.gender) || entry.gender === gender
-
-const elementSonatas: Record<string, string> = {
-  Glacio: 'Freezing Frost', Fusion: 'Molten Rift', Electro: 'Void Thunder',
-  Aero: 'Sierra Gale', Spectro: 'Celestial Light', Havoc: 'Havoc Eclipse'
-}
-
-function ElementIcon({ element }: { element: string }) {
-  const source = generatedSonataIconSources[elementSonatas[element]]
-  return <span className={`element-icon element-${element.toLowerCase()}`} title={element}>{source && <img src={source} alt=""/>}</span>
-}
-
-function CatalogImage({ src, alt }: { src?: string; alt: string }) {
-  return src ? <img src={src} alt={alt} loading="lazy" decoding="async"/> : null
-}
 
 const plainDescription = (description: string) => description.replace(/<[^>]*>/g, '').replace(/\{Cus:[^}]*\}/g, '')
 const CatalogMarkupText = ({ text }: { text: string }) => <>{text.split(/(<color=Highlight>.*?<\/color>)/g).map((part, index) => {
@@ -299,8 +286,8 @@ export function ArchiveView({ roverGender, tab, onTabChange }: { roverGender: 'm
 
     {results.length === 0 && <section className="archive-empty"><span aria-hidden="true">⌕</span><h2>No matches</h2><button type="button" className="secondary" onClick={clearFilters}>Reset filters</button></section>}
 
-    {tab === 'characters' && <div className="archive-results-grid archive-character-grid">{(visibleResults as typeof characterCatalog).map((item) => <button type="button" className="archive-entry-card archive-character-card" aria-haspopup="dialog" onClick={(event) => openDetail({ kind: 'character', item }, event.currentTarget)} key={item.id}><div className="archive-entry-art"><CatalogImage src={item.iconSourceUrl} alt={item.name}/></div><div className="archive-entry-copy"><div><h2>{item.name}</h2><ElementIcon element={item.element}/></div><p>{item.title}</p><footer><span>{item.weaponType}</span>{tbaSections('character', item.id).length > 0 && <em className="archive-tba">TBA</em>}<b className={`rarity-${item.rarity}`} aria-label={`${item.rarity} stars`}>{'★'.repeat(item.rarity)}</b></footer></div></button>)}</div>}
-    {tab === 'weapons' && <div className="archive-results-grid archive-weapon-grid">{(visibleResults as typeof weaponCatalog).map((item) => <button type="button" className="archive-entry-card archive-weapon-card" aria-haspopup="dialog" onClick={(event) => openDetail({ kind: 'weapon', item }, event.currentTarget)} key={item.id}><div className="archive-entry-art"><CatalogImage src={item.iconSourceUrl} alt={item.name}/><span className="archive-weapon-type-icon"><img src={weaponTypeIconSource(item.type)} alt=""/></span></div><div className="archive-entry-copy"><h2>{item.name}</h2><dl><div><dt><img className="weapon-stat-icon" src={statIconSource('atk')} alt="" aria-hidden="true"/>ATK</dt><dd>{item.baseAtk}</dd></div><div><dt><img className="weapon-stat-icon" src={weaponStatIconSource(item.secondaryStat)} alt="" aria-hidden="true"/>{item.secondaryStat}</dt><dd>{item.secondaryStatValue}</dd></div></dl><footer><span>{item.type}</span>{tbaSections('weapon', item.id).length > 0 && <em className="archive-tba">TBA</em>}<b className={`rarity-${item.rarity}`} aria-label={`${item.rarity} stars`}>{'★'.repeat(item.rarity)}</b></footer></div></button>)}</div>}
+    {tab === 'characters' && <div className="archive-results-grid archive-character-grid">{(visibleResults as typeof characterCatalog).map((item) => <ArchiveCharacterCard key={item.id} item={item} tba={tbaSections('character', item.id).length > 0} aria-haspopup="dialog" onClick={(event) => openDetail({ kind: 'character', item }, event.currentTarget)}/>)}</div>}
+    {tab === 'weapons' && <div className="archive-results-grid archive-weapon-grid">{(visibleResults as typeof weaponCatalog).map((item) => <ArchiveWeaponCard key={item.id} item={item} tba={tbaSections('weapon', item.id).length > 0} aria-haspopup="dialog" onClick={(event) => openDetail({ kind: 'weapon', item }, event.currentTarget)}/>)}</div>}
     {tab === 'sonatas' && <div className="archive-results-grid archive-sonata-grid">{(visibleResults as typeof sonataCatalog).map((item) => <article className="archive-sonata-card" key={item.id}><header><span><CatalogImage src={generatedSonataIconSources[item.name]} alt=""/></span><div><h2>{item.name}</h2><p>{item.echoCount} compatible Echoes</p></div></header><div className="archive-sonata-effects">{item.effects.map((effect) => <div key={effect.pieces}><b>{effect.pieces}<small>PC</small></b><p>{effect.description}</p></div>)}</div></article>)}</div>}
     {tab === 'echoes' && <div className="archive-results-grid archive-echo-grid">{(visibleResults as typeof echoCatalog).map((item) => <button type="button" className="archive-entry-card archive-echo-card" aria-haspopup="dialog" onClick={(event) => openDetail({ kind: 'echo', item }, event.currentTarget)} key={item.id}><div className="archive-entry-art"><CatalogImage src={item.iconSourceUrl} alt={item.name}/><b className={`archive-cost cost-${item.cost}`}>{item.cost}</b></div><div className="archive-entry-copy"><h2>{item.name}</h2><div className="archive-echo-sonatas" aria-label={`Sonatas: ${item.sonatas.join(', ')}`}>{item.sonatas.map((name) => <img src={generatedSonataIconSources[name]} alt="" title={name} key={name}/>)}</div><footer><span>{item.cost} cost</span>{tbaSections('echo', item.id).length > 0 && <em className="archive-tba">TBA</em>}</footer></div></button>)}</div>}
 

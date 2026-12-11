@@ -1,5 +1,4 @@
 .archive-browser {
-  --archive-card: #0c1213;
   display: grid;
   gap: 18px;
 }
@@ -346,7 +345,7 @@
   overflow: hidden;
   border: 1px solid rgba(var(--gold-rgb),.25);
   border-radius: 9px;
-  background: var(--archive-card);
+  background: #0c1213;
   color: inherit;
   font: inherit;
   text-align: left;

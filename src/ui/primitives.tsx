@@ -1,9 +1,10 @@
 import type { HTMLAttributes, PropsWithChildren, ReactNode } from 'react'
 
-export function Icon({ name }: { name: 'home' | 'scan' | 'echo' | 'backpack' | 'weapon' | 'build' | 'team' | 'optimize' | 'download' | 'upload' | 'lock' | 'unlock' | 'discard' | 'trash' | 'edit' | 'plus' | 'info' | 'settings' | 'more' | 'donations' | 'discord' | 'github' | 'chevron' }) {
+export function Icon({ name }: { name: 'home' | 'scan' | 'calculator' | 'echo' | 'backpack' | 'weapon' | 'build' | 'team' | 'optimize' | 'download' | 'upload' | 'lock' | 'unlock' | 'discard' | 'trash' | 'edit' | 'plus' | 'info' | 'settings' | 'more' | 'donations' | 'discord' | 'github' | 'chevron' }) {
   const paths: Record<typeof name, ReactNode> = {
     home: <><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10M9 20v-6h6v6"/></>,
     scan: <><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><path d="M7 12h10M12 7v10"/></>,
+    calculator: <><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6m-6 5h.01m5.99 0h.01M9 16h.01m5.99 0h.01"/></>,
     echo: <>
       <g transform="translate(-1.2 -1.2) scale(1.1)">
         <path fill="currentColor" stroke="none" fillRule="evenodd" d="m12 9.2-6.4 4.9L12 21l6.4-6.9L12 9.2Zm0 3.2 2.5 1.8-2.5 3-2.5-3 2.5-1.8Z"/>
