@@ -41,8 +41,10 @@ describe('echoRollBreakdown', () => {
 })
 
 describe('echoRollGradeClass', () => {
-  it('always colors flat HP, ATK, and DEF as three-point blue rolls', () => {
-    expect((['hp', 'atk', 'def'] as const).map((key) => echoRollGradeClass({ key, value: 50 }))).toEqual(['roll-color-blue', 'roll-color-blue', 'roll-color-blue'])
+  it('colors flat rolls by their actual tiers', () => {
+    expect(echoRollGradeClass({ key: 'hp', value: 390 })).toBe('roll-color-blue')
+    expect(echoRollGradeClass({ key: 'atk', value: 60 })).toBe('roll-color-red')
+    expect(echoRollGradeClass({ key: 'def', value: 40 })).toBe('roll-color-green')
   })
 })
 

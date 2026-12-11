@@ -233,6 +233,39 @@
   white-space: nowrap;
 }
 
+.calculation-term.has-meter {
+  display: grid;
+  gap: 6px;
+}
+
+.calculation-term.has-meter :is(em,b) {
+  white-space: normal;
+}
+
+.calculation-term-meter {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(var(--mint-rgb),.13);
+}
+
+.calculation-term-meter>span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mint);
+}
+
+.calculation-result {
+  border-left-color: var(--mint);
+  background: rgba(var(--mint-rgb),.08);
+}
+
+.calculation-result code {
+  color: var(--mint);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
 .calculation-term:nth-child(even) {
   border-color: rgba(var(--mint-rgb),.13);
 }

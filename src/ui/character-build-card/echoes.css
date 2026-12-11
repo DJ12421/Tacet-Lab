@@ -312,7 +312,7 @@
   align-items: center;
   gap: 4px;
   overflow: hidden;
-  color: #b5c0bd;
+  color: #f1f5f4e6;
   font-size: 14px;
   font-weight: 600;
   line-height: 1;
@@ -380,6 +380,28 @@
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.cbc-echo-score>.calculated-value {
+  display: grid;
+  height: 100%;
+  width: 100%;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+}
+
+.cbc-echo-score>.calculated-value::after {
+  display: none;
+}
+
+.cbc-echo-score>.calculated-value:focus-visible {
+  outline: 1px solid var(--cbc-accent);
+}
+
+.cbc-card:not(.is-curved-layout) .cbc-echo-score small.is-wide-score {
+  font-size: 13px;
 }
 
 .cbc-echo-score strong {

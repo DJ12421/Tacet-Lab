@@ -7,6 +7,7 @@ import './calculation-details.css'
 export interface CalculationDetailRow {
   label: string
   value: string
+  fraction?: number
   children?: CalculationDetailRow[]
 }
 
@@ -15,6 +16,7 @@ export interface CalculationDetail {
   value: string
   formula?: string
   equationOperator?: '+' | '×' | '÷' | ''
+  resultEquation?: string
   note?: string
   rows: CalculationDetailRow[]
   trace?: CalculationTrace
@@ -62,11 +64,13 @@ function CalculationEquation({ detail }: { detail: CalculationDetail }) {
       <h3>{entry.label}</h3><code><strong>{entry.result}</strong> ≈ {entry.expression}</code>
     </section>)}</div> : <>
     {detail.formula && <div className="calculation-formula"><span>Formula</span><code>{detail.formula}</code></div>}
-    {rows.length ? <div className="calculation-terms">{rows.map((row, index) => <span className="calculation-term" key={`${row.label}-${index}`}>
+    {rows.length ? <div className="calculation-terms">{rows.map((row, index) => <span className={`calculation-term${row.fraction !== undefined ? ' has-meter' : ''}`} key={`${row.label}-${index}`}>
       {index > 0 && operator && <i>{operator}</i>}
       <em>{row.label}</em>
       <b>{row.value}</b>
+      {row.fraction !== undefined && <span className="calculation-term-meter" aria-hidden="true"><span style={{ width: `${row.fraction * 100}%` }}/></span>}
     </span>)}</div> : <span className="calculation-formula-text">{detail.formula ?? detail.value}</span>}</>}
+    {detail.resultEquation && <div className="calculation-formula calculation-result"><span>Final score</span><code>{detail.resultEquation}</code></div>}
   </div>
 }
 

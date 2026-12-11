@@ -4,7 +4,8 @@ import {
   type CharacterSubstatPreferenceWeight
 } from '../game-data/character-substat-preferences'
 import { effectiveSubStats } from '../game-data/echo-main-stats'
-import { substatTierPoints } from './echo-roll-tier'
+import { tunableRolls } from '../game-data/tunable-rolls'
+import { substatRollTier } from './echo-roll-tier'
 import type { Echo, StatKey } from './types'
 
 export type CharacterSubstatWeight = CharacterSubstatPreferenceWeight
@@ -21,6 +22,7 @@ export interface CharacterSubstatProfile {
 export interface CharacterSubstatContribution {
   key: StatKey
   tier: number
+  tierCount: number
   weight: CharacterSubstatWeight
   points: number
 }
@@ -32,6 +34,8 @@ export interface CharacterSubstatScore {
   grade?: CharacterSubstatGrade
   provisional: boolean
   valid: boolean
+  revealedSubstatCount: number
+  desiredSubstatCount: number
   contributions: CharacterSubstatContribution[]
 }
 
@@ -42,9 +46,11 @@ export interface CharacterBuildSubstatScore extends CharacterSubstatScore {
   energyRequirementMet: boolean
 }
 
-const gradeBands: ReadonlyArray<{ minimum: number; grade: CharacterSubstatGrade }> = [
-  { minimum: 110, grade: 'SSS' },
-  { minimum: 100, grade: 'SS' },
+export const perfectCharacterSubstatPercentage = 200
+
+export const characterSubstatGradeBands: ReadonlyArray<{ minimum: number; grade: CharacterSubstatGrade }> = [
+  { minimum: 140, grade: 'SSS' },
+  { minimum: 110, grade: 'SS' },
   { minimum: 90, grade: 'S' },
   { minimum: 70, grade: 'A' },
   { minimum: 50, grade: 'B' },
@@ -54,19 +60,12 @@ const gradeBands: ReadonlyArray<{ minimum: number; grade: CharacterSubstatGrade 
 ]
 
 const gradeOrder: CharacterSubstatGrade[] = ['E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS']
-const gradeFor = (percentage: number) => gradeBands.find((band) => percentage >= band.minimum)?.grade
+const gradeFor = (percentage: number) => characterSubstatGradeBands.find((band) => percentage >= band.minimum)?.grade
 const lowerGrade = (grade: CharacterSubstatGrade) => gradeOrder[Math.max(0, gradeOrder.indexOf(grade) - 1)]
 
-// A fourth-tier roll is the good-build reference (100%). Higher legal tiers
-// can exceed it. Flat stats have no tier progression and keep their 3 points.
-function referencePoints(profile: CharacterSubstatProfile, slots: number): number {
-  return Object.entries(profile.weights)
-    .filter(([key, weight]) => key !== 'energyRegen' && weight > 0)
-    .map(([key, weight]) => (key === 'hp' || key === 'atk' || key === 'def' ? 3 : 4) * weight)
-    .sort((left, right) => right - left)
-    .slice(0, Math.max(0, slots))
-    .reduce((sum, value) => sum + value, 0)
-}
+const ECHO_SLOTS = 5
+const SUBSTAT_SLOTS = 5
+const isScoringSubstat = (key: StatKey) => key !== 'energyRegen' && Boolean(tunableRolls[key]?.length)
 
 export function resolveCharacterSubstatProfile(
   catalog: CharacterCatalogEntry,
@@ -78,24 +77,64 @@ export function resolveCharacterSubstatProfile(
       .filter((entry): entry is [StatKey, number] => Number.isFinite(entry[1]) && entry[1] >= 0.5)
       .map(([key, weight]) => [key, Math.min(4, Math.max(0.5, Math.round(weight * 2) / 2)) as CharacterSubstatWeight]))
     : preference.weights
-  const flatStats = new Set<StatKey>(['hp', 'atk', 'def'])
-  const scoringWeights = Object.entries(weights).filter(([key]) => key !== 'energyRegen')
-  const configuredWeightCount = scoringWeights.filter(([, weight]) => weight > 0).length
-  // An Echo has only five distinct substat slots. Select the five largest
-  // attainable contributions for both bundled and customized priorities.
-  const maximum = scoringWeights
-    .map(([key, weight]) => (flatStats.has(key as StatKey) ? 3 : 8) * weight)
+  // A max roll earns its full weight. Only five distinct stats can fit.
+  const maximum = Object.entries(weights)
+    .filter(([key, weight]) => isScoringSubstat(key as StatKey) && weight > 0)
+    .map(([, weight]) => weight)
     .sort((left, right) => right - left)
-    .slice(0, 5)
-    .reduce((sum, points) => sum + points, 0)
+    .slice(0, SUBSTAT_SLOTS)
+    .reduce<number>((sum, points) => sum + points, 0)
   return {
     characterId: catalog.id,
     characterName: catalog.name,
     weights,
     maximum,
-    basis: configuredWeightCount
+    basis: maximum > 0
       ? customWeights ? 'Customized in local settings.' : 'Using bundled character recommendations.'
       : 'Not configured. Add weights in character-substat-preferences.ts.'
+  }
+}
+
+function scoreEchoRolls(subStats: Echo['subStats'], profile: CharacterSubstatProfile) {
+  const contributions = subStats.filter((stat) => stat.key !== 'energyRegen').map((stat) => {
+    const tier = substatRollTier(stat.key, stat.value)
+    const tierCount = tunableRolls[stat.key]?.length ?? 0
+    const weight = profile.weights[stat.key] ?? 0
+    // A desired roll earns 40% for landing the stat and up to 60% for its tier.
+    const quality = tier > 0 ? (2 + 3 * (tier / tierCount) ** 2) / 5 : 0
+    return { key: stat.key, tier, tierCount, weight, points: quality * weight }
+  })
+  const valid = new Set(contributions.map((entry) => entry.key)).size === contributions.length
+    && contributions.every((entry) => entry.tier > 0)
+  return {
+    contributions,
+    valid,
+    revealedSubstatCount: subStats.length,
+    desiredSubstatCount: contributions.filter((entry) => entry.tier > 0 && entry.weight > 0).length,
+    energyRegenSubstatCount: subStats.length - contributions.length
+  }
+}
+
+function makeScore(
+  scoredEchoes: ReturnType<typeof scoreEchoRolls>[],
+  maximum: number,
+  provisional: boolean
+): CharacterSubstatScore {
+  const contributions = scoredEchoes.flatMap((score) => score.contributions)
+  const revealedSubstatCount = scoredEchoes.reduce((sum, score) => sum + score.revealedSubstatCount, 0)
+  const valid = maximum > 0 && revealedSubstatCount > 0 && scoredEchoes.every((score) => score.valid)
+  const points = contributions.reduce((sum, entry) => sum + entry.points, 0)
+  const percentage = valid ? Number((points / maximum * perfectCharacterSubstatPercentage).toFixed(10)) : 0
+  return {
+    points,
+    maximum,
+    percentage,
+    grade: valid ? gradeFor(percentage) : undefined,
+    provisional,
+    valid,
+    revealedSubstatCount,
+    desiredSubstatCount: scoredEchoes.reduce((sum, score) => sum + score.desiredSubstatCount, 0),
+    contributions
   }
 }
 
@@ -103,26 +142,8 @@ export function scoreCharacterSubstats(
   echo: Pick<Echo, 'level' | 'subStats'>,
   profile: CharacterSubstatProfile
 ): CharacterSubstatScore {
-  const subStats = effectiveSubStats(echo)
-  const energyRegenSubstatCount = subStats.filter((stat) => stat.key === 'energyRegen').length
-  const contributions = subStats.filter((stat) => stat.key !== 'energyRegen').map((stat) => {
-    const tier = substatTierPoints(stat.key, stat.value)
-    const weight = profile.weights[stat.key] ?? 0
-    return { key: stat.key, tier, weight, points: tier * weight }
-  })
-  const maximum = referencePoints(profile, 5 - energyRegenSubstatCount)
-  const valid = maximum > 0 && subStats.length > 0 && contributions.length > 0 && contributions.every((entry) => entry.tier > 0)
-  const points = contributions.reduce((sum, entry) => sum + entry.points, 0)
-  const percentage = valid ? points / maximum * 100 : 0
-  return {
-    points,
-    maximum,
-    percentage,
-    grade: valid ? gradeFor(percentage) : undefined,
-    provisional: subStats.length < 5,
-    valid,
-    contributions
-  }
+  const rolls = scoreEchoRolls(effectiveSubStats(echo), profile)
+  return makeScore([rolls], profile.maximum, rolls.revealedSubstatCount < SUBSTAT_SLOTS)
 }
 
 export function scoreCharacterBuildSubstats(
@@ -131,37 +152,20 @@ export function scoreCharacterBuildSubstats(
   minimumEnergyRegen = 0,
   totalEnergyRegen = 0
 ): CharacterBuildSubstatScore {
-  const subStats = echoes.slice(0, 5).flatMap(effectiveSubStats)
-  const energyRegenSubstatCount = subStats.filter((stat) => stat.key === 'energyRegen').length
-  const contributions = subStats.filter((stat) => stat.key !== 'energyRegen').map((stat) => {
-    const tier = substatTierPoints(stat.key, stat.value)
-    const weight = profile.weights[stat.key] ?? 0
-    return { key: stat.key, tier, weight, points: tier * weight }
-  })
-  const eligibleSubstatCount = 25 - energyRegenSubstatCount
-  // Utility rolls reduce only their own Echo's reference. Empty Echo slots
-  // retain the full reference so partial builds do not get a free boost.
-  const maximum = Array.from({ length: 5 }, (_, index) => {
-    const echo = echoes[index]
-    const erSlots = echo ? effectiveSubStats(echo).filter((stat) => stat.key === 'energyRegen').length : 0
-    return referencePoints(profile, 5 - erSlots)
-  }).reduce((sum, value) => sum + value, 0)
-  const valid = maximum > 0 && echoes.length > 0 && contributions.length > 0 && contributions.every((entry) => entry.tier > 0)
-  const points = contributions.reduce((sum, entry) => sum + entry.points, 0)
-  const percentage = valid ? points / maximum * 100 : 0
-  const earnedGrade = valid ? gradeFor(percentage) : undefined
+  const scoredEchoes = echoes.slice(0, ECHO_SLOTS).map((echo) => scoreEchoRolls(effectiveSubStats(echo), profile))
+  const score = makeScore(
+    scoredEchoes,
+    profile.maximum * ECHO_SLOTS,
+    scoredEchoes.length < ECHO_SLOTS || scoredEchoes.some((echo) => echo.revealedSubstatCount < SUBSTAT_SLOTS)
+  )
+  const earnedGrade = score.grade
   const energyRequirementMet = minimumEnergyRegen <= 0 || totalEnergyRegen >= minimumEnergyRegen
   return {
-    points,
-    maximum,
-    percentage,
+    ...score,
     grade: earnedGrade && !energyRequirementMet ? lowerGrade(earnedGrade) : earnedGrade,
     earnedGrade,
-    provisional: echoes.length < 5 || echoes.some((echo) => effectiveSubStats(echo).length < 5),
-    valid,
-    contributions,
-    eligibleSubstatCount,
-    energyRegenSubstatCount,
+    eligibleSubstatCount: ECHO_SLOTS * SUBSTAT_SLOTS,
+    energyRegenSubstatCount: scoredEchoes.reduce((sum, echo) => sum + echo.energyRegenSubstatCount, 0),
     energyRequirementMet
   }
 }

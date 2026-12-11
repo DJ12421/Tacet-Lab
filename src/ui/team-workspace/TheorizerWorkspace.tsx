@@ -8,7 +8,7 @@ import { generatedSonataIconSources } from '../../game-data/sonatas.generated'
 import type { TheorizerMode, TheorizerRankingRequest, TheorizerRankingResponse } from '../../workers/theorizer.worker'
 import { statIconSource } from '../stat-icons'
 import { TacetMark } from '../TacetLabLogo'
-import { compactAttackLabel, formatWorkspaceStat, TEAM_LOOP_TARGET_ID, TEAM_ROTATION_TARGET_ID, type TeamMemberModel, type TeamWorkspaceModel } from '../team-workspace-model'
+import { compactAttackLabel, formatWorkspaceStat, memberHasRotationAction, TEAM_LOOP_TARGET_ID, TEAM_ROTATION_TARGET_ID, type TeamMemberModel, type TeamWorkspaceModel } from '../team-workspace-model'
 import { EquipmentBuffSettings } from './EquipmentBuffSettings'
 import { useWorkspacePreference } from './useWorkspacePreference'
 
@@ -304,7 +304,11 @@ export function TheorizerWorkspace({ member, model, echoes, builds, characters, 
     }
   }
   */
-  const targetGroups = [['Team', [{ id: TEAM_ROTATION_TARGET_ID, label: 'Rotation' }, ...(model.team.loop ? [{ id: TEAM_LOOP_TARGET_ID, label: 'Loop' }] : [])]], ...member.formulaRows.reduce((groups, row) => {
+  const teamTargets = [
+    ...(memberHasRotationAction(model, member.slot) ? [{ id: TEAM_ROTATION_TARGET_ID, label: 'Rotation' }] : []),
+    ...(model.team.loop && memberHasRotationAction(model, member.slot, TEAM_LOOP_TARGET_ID) ? [{ id: TEAM_LOOP_TARGET_ID, label: 'Loop' }] : [])
+  ]
+  const targetGroups = [...(teamTargets.length ? [['Team', teamTargets]] : []), ...member.formulaRows.reduce((groups, row) => {
     const targets = groups.get(row.target.group) ?? []
     targets.push({ id: row.target.id, label: compactAttackLabel(row.target.label) })
     groups.set(row.target.group, targets)
@@ -362,6 +366,7 @@ export function TheorizerWorkspace({ member, model, echoes, builds, characters, 
 
   return <section className="tw-theorizer tw-panel">
     <header className="tw-theorizer-header"><h2>Theorizer</h2><button type="button" className="equipment-buff-trigger" aria-haspopup="dialog" onClick={() => setBuffSettingsOpen(true)}>Buff settings</button></header>
+    {!memberHasRotationAction(model, member.slot) && <p className="tw-empty-state">Add an action for this character to rank team rotation damage. Individual damage targets are still available.</p>}
     <div className="tw-theorizer-toolbar"><div className="tw-theorizer-modes" role="tablist" aria-label="Suggestion type">{MODES.map((entry) => <button type="button" role="tab" aria-selected={mode === entry.id} className={mode === entry.id ? 'active' : ''} onClick={() => { setMode(entry.id); setSelectedId('') }} key={entry.id}>{entry.label}</button>)}</div><label><span>Rank for</span><select value={activeTargetId} onChange={(event) => { setTargetId(event.target.value); setSelectedId('') }}>{targetGroups.map(([group, entries]) => <optgroup label={compactAttackLabel(group)} key={group}>{entries.map((target) => <option value={target.id} key={target.id}>{target.label}</option>)}</optgroup>)}</select></label></div>
     {mode === 'substats' ? <>{error ? <p className="tw-empty-state">{error}</p> : <SubstatStepTable entries={ranked} baselineScore={ranking.baselineScore} resultModeLabel={resultModeLabel} loading={loading}/>}</> : <>
     <div className="tw-theorizer-list-heading"><span>{mode === 'sonatas' ? 'Set plans' : modeLabel} ({ranked.length})</span><b>Ranked by {resultModeLabel}</b></div>

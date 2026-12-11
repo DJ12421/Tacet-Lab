@@ -140,6 +140,10 @@ export function rotationActionsForTarget(model: Pick<TeamWorkspaceModel, 'team' 
   return model.actions.filter(({ action }) => action.timestamp >= loop.start && action.timestamp + Math.min(action.duration ?? 0.8, model.team.rotationDuration - action.timestamp) <= loop.end + 0.000001)
 }
 
+export function memberHasRotationAction(model: Pick<TeamWorkspaceModel, 'team' | 'actions'>, slot: number, targetId = TEAM_ROTATION_TARGET_ID) {
+  return rotationActionsForTarget(model, targetId).some((row) => row.member?.slot === slot)
+}
+
 export function rotationDamageByMode(model: Pick<TeamWorkspaceModel, 'team' | 'actions'>, targetId = TEAM_ROTATION_TARGET_ID) {
   return rotationActionsForTarget(model, targetId).reduce((totals, row) => {
     if (row.resultKind === 'damage') {

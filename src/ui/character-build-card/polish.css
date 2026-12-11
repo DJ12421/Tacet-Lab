@@ -27,6 +27,17 @@
   opacity: .4;
   filter: saturate(.3);
 }
+.cbc-card:not(.is-stat-highlighting) .cbc-echo-substats>.cbc-stat-source.is-unweighted {
+  opacity: 1;
+  filter: none;
+}
+.cbc-echo-substats>.is-unweighted>small {
+  color: #dce8eb7a;
+}
+.cbc-card:not(.is-stat-highlighting) .cbc-echo-substats>.is-unweighted> :not(small) {
+  opacity: .4;
+  filter: saturate(.3);
+}
 .cbc-stat-source {
   transition: opacity .17s ease,filter .17s ease,border-color .17s ease,background .17s ease,box-shadow .17s ease;
 }

@@ -35,7 +35,7 @@ import { resolveCharacterShowcaseModel } from './character-showcase-model'
 import { OptimizerDistributionChart } from './OptimizerDistributionChart'
 import { OptimizerSetup } from './OptimizerSetup'
 import { TacetMark } from './TacetLabLogo'
-import { resolveTeamWorkspace, rotationDamageByMode, TEAM_LOOP_TARGET_ID, TEAM_ROTATION_TARGET_ID, type TeamWorkspaceInput, type TeamWorkspaceModel } from './team-workspace-model'
+import { memberHasRotationAction, resolveTeamWorkspace, rotationDamageByMode, TEAM_LOOP_TARGET_ID, TEAM_ROTATION_TARGET_ID, type TeamWorkspaceInput, type TeamWorkspaceModel } from './team-workspace-model'
 import { EquipmentBuffSettings } from './team-workspace/EquipmentBuffSettings'
 import { useWorkspacePreference } from './team-workspace/useWorkspacePreference'
 
@@ -160,7 +160,10 @@ export function OptimizerView({
     runtime?.weapon.catalogId && pendingMechanics.weapon?.[runtime.weapon.catalogId]?.length ? weapon?.name ?? 'Weapon' : '',
     echoCatalog.find((entry) => entry.name === currentEchoes[0]?.name && entry.id && pendingMechanics.echo?.[entry.id]?.length)?.name ?? ''
   ].filter(Boolean)
-  const targets = [...(rotation ? [{ id: TEAM_ROTATION_TARGET_ID, label: 'Rotation', group: 'Team' }, ...(rotation.input.team.loop ? [{ id: TEAM_LOOP_TARGET_ID, label: 'Loop', group: 'Team' }] : [])] : []), ...(resonator?.attacks.map((item) => ({ id: item.id, label: item.name, group: formulaTargets.find((target) => target.id === item.id)?.group ?? 'Other' })) ?? [])]
+  const targets = [...(rotation ? [
+    ...(memberHasRotationAction(rotation.model, rotation.memberSlot) ? [{ id: TEAM_ROTATION_TARGET_ID, label: 'Rotation', group: 'Team' }] : []),
+    ...(rotation.input.team.loop && memberHasRotationAction(rotation.model, rotation.memberSlot, TEAM_LOOP_TARGET_ID) ? [{ id: TEAM_LOOP_TARGET_ID, label: 'Loop', group: 'Team' }] : [])
+  ] : []), ...(resonator?.attacks.map((item) => ({ id: item.id, label: item.name, group: formulaTargets.find((target) => target.id === item.id)?.group ?? 'Other' })) ?? [])]
   const optimizerEnemy = (): EnemyConfig => ({
     ...(initialEnemy ?? {}),
     level: Math.min(120, Math.max(1, initialEnemy?.level ?? 100)),
@@ -210,11 +213,14 @@ export function OptimizerView({
   useEffect(() => () => terminateWorkers(), [])
   useEffect(() => {
     if (!profileReady || targets.some((target) => target.id === targetId)) return
-    const nextId = rotation ? TEAM_ROTATION_TARGET_ID : resonator?.attacks[0]?.id ?? ''
+    const nextId = targets[0]?.id ?? ''
+    requestIdRef.current = ''
+    terminateWorkers()
+    setRunning(false)
     setTargetId(nextId)
     clearResults()
     setError('')
-  }, [profileReady, resonator?.id, rotation?.memberSlot])
+  }, [profileReady, resonator?.id, rotation?.memberSlot, rotation?.model, targetId])
   useEffect(() => {
     let live = true
     setProfileReady(false)
@@ -252,6 +258,7 @@ export function OptimizerView({
 
   const run = () => {
     if (!profileReady || !build || !resonator || !weapon || !attack || !runtime || !showcase) return
+    if (rotationTarget && rotation && !memberHasRotationAction(rotation.model, rotation.memberSlot, targetId)) { setError('Add an action for this character before optimizing team rotation damage.'); return }
     if (!currentCalculation?.stats) { setError(currentCalculation?.warnings.join(' ') || 'The reviewed combat target cannot be calculated.'); return }
     if (profile.mainEchoPolicy === 'selected' && !profile.selectedMainEchoId) { setError('Choose the required main Echo before generating builds.'); return }
     terminateWorkers()
@@ -488,6 +495,7 @@ export function OptimizerView({
     />}
     {!profileReady && <Panel className="searching" role="status" aria-label="Loading optimizer profile"><TacetMark/><p>Your saved filters stay on this device. Search results are only kept for the current session.</p></Panel>}
     {error && <div className="notice error">{error}</div>}
+    {rotation && !memberHasRotationAction(rotation.model, rotation.memberSlot) && <div className="notice">Add an action for this character to optimize team rotation damage. Individual damage targets are still available.</div>}
     {pendingSources.length > 0 && <div className="notice">TBA mechanics for {pendingSources.join(', ')} are omitted from calculated scores.</div>}
     {message && <div className="notice success">{message}</div>}
     {running && <Panel className="optimizer-progress-panel">

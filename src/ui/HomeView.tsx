@@ -42,6 +42,11 @@ const quickStarts = [
 ]
 
 const changelogEntries = [
+  { hash: '', date: 'Dec 11, 2026', title: 'Click an Echo score on the build card to see roll tiers, stat priorities, points, and the final calculation' },
+  { hash: '', date: 'Dec 11, 2026', title: 'Rework Substat Score with a 200% perfect-build benchmark, actual flat-stat roll tiers, and an updated scoring guide' },
+  { hash: '', date: 'Dec 11, 2026', title: 'List equipped Echoes first in the picker, then rank candidates by desired substats and score' },
+  { hash: '', date: 'Dec 11, 2026', title: 'Show team Rotation and Loop targets only when the selected character has an action in the sequence' },
+  { hash: '', date: 'Dec 11, 2026', title: 'Improve build card readability and keep portraits and score waveforms still when paused' },
   { hash: '', date: 'Nov 25, 2026', title: 'Import valid WaveScan Echoes even when others need correction, with support for Phantom Echo names and older exports' },
   { hash: '', date: 'Nov 25, 2026', title: 'Rework character Substat Score around a good-build reference, with grades beyond 100% and clearer Energy Regen guidance' },
   { hash: '', date: 'Nov 19, 2026', title: 'Try a new Teams layout with character setup, damage numbers, optimization, and rotation sections' },

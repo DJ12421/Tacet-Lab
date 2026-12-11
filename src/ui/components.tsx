@@ -5,11 +5,14 @@ import { echoCatalog } from '../game-data/echoes'
 import { generatedSonataIconSources } from '../game-data/sonatas.generated'
 import { effectiveSubStats, fixedSecondaryMainStat } from '../game-data/echo-main-stats'
 import {
+  perfectCharacterSubstatPercentage,
   scoreCharacterSubstats,
   type CharacterSubstatProfile,
   type CharacterSubstatScore
 } from '../domain/character-substat-score'
-import { substatTierPoints, type EchoRollRating } from '../domain/echo-grade'
+import type { EchoRollRating } from '../domain/echo-grade'
+import { substatRollTier } from '../domain/echo-roll-tier'
+import { tunableRolls } from '../game-data/tunable-rolls'
 import type { Echo, StatKey } from '../domain/types'
 import { EchoWaveform } from './EchoWaveform'
 import { CalculatedValue, type CalculationDetail } from './CalculationDetails'
@@ -49,19 +52,24 @@ export const EchoEquipmentContext = createContext<{
 const echoCatalogByName = new Map(echoCatalog.map((item) => [item.name, item]))
 const normalizedCharacterCatalog = new Map(characterCatalog.map((entry) => [entry.name.toLowerCase().replace(/[^a-z0-9]/g, ''), entry]))
 
-function characterSubstatDetail(score: CharacterSubstatScore, profile: CharacterSubstatProfile): CalculationDetail {
+export function characterSubstatDetail(score: CharacterSubstatScore, profile: CharacterSubstatProfile, echoName?: string): CalculationDetail {
+  const earnedPoints = score.points.toFixed(3)
   return {
-    title: `${profile.characterName} substat score`,
+    title: `${echoName ?? profile.characterName} substat score`,
     value: score.valid && score.grade
       ? `${score.grade} · ${score.percentage.toFixed(1)}%${score.provisional ? '*' : ''}`
       : profile.maximum > 0 ? 'Unverified' : 'Unconfigured',
-    formula: 'Sum of (roll tier × character preference weight)',
+    formula: '[0.4 + 0.6 × (Roll tier ÷ Max tier)²] × Stat priority',
     equationOperator: '+',
     rows: score.contributions.map((entry) => ({
       label: statLabels[entry.key],
-      value: `${entry.tier} × ${entry.weight} = ${entry.points}`
+      value: entry.tier
+        ? `Tier ${entry.tier}/${entry.tierCount} · Priority ${entry.weight} → ${entry.points.toFixed(3)} pts`
+        : 'Unknown roll tier',
+      fraction: entry.weight > 0 ? entry.points / entry.weight : 0
     })),
-    note: `${score.points}/${score.maximum} weighted points. ${profile.basis}`
+    resultEquation: score.valid ? `${earnedPoints} ÷ ${score.maximum} × ${perfectCharacterSubstatPercentage} ≈ ${score.percentage.toFixed(1)}%` : undefined,
+    note: `Bars show the share of each stat’s possible points earned. Energy Regen is excluded. ${profile.basis}`
   }
 }
 
@@ -144,7 +152,7 @@ export const EchoMiniCard = memo(function EchoMiniCard({ echo, selected, onClick
     : grade
   const displayedScoreLabel = characterScore ? 'SUBSTAT SCORE' : scoreLabel ?? 'ROLL GRADE'
   const displayedGradeTitle = characterScore?.provisional
-    ? `${characterScore.contributions.length}/5 substats revealed · provisional score`
+    ? `${characterScore.revealedSubstatCount}/5 substats revealed · provisional score`
     : rollRating?.provisional
     ? `${rollRating.revealedRolls}/5 rolls revealed · provisional grade`
     : undefined
@@ -155,7 +163,12 @@ export const EchoMiniCard = memo(function EchoMiniCard({ echo, selected, onClick
   return <article className={`echo-card ${gradeTone ? `has-grade-wave echo-wave-grade-${gradeTone}` : ''} ${selected ? 'selected' : ''} ${echo.excluded ? 'excluded' : ''}`} onClick={onClick} role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : undefined} onKeyDown={onClick ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onClick() } } : undefined}>
     <div className="echo-card-head"><div className="echo-portrait">{catalog?.iconSourceUrl || placeholderIcon ? <img src={catalog?.iconSourceUrl ?? placeholderIcon} alt=""/> : <span>◎</span>}<b className={`cost-orb cost-${echo.cost}`}>{echo.cost}</b></div><div className="echo-identity"><h3>{echo.name}</h3><span className="echo-sonata">{generatedSonataIconSources[echo.sonata] && <img src={generatedSonataIconSources[echo.sonata]} alt=""/>}<b>{echo.sonata}</b></span><small>LV. {echo.level} · <b className="echo-stars">{'★'.repeat(echo.rarity)}</b></small></div>{echo.locked && <Icon name="lock" />}</div>
     <div className="echo-main-stats"><div className="main-stat"><span><img className="echo-stat-icon" src={statIconSource(echo.mainStat.key)} alt="" aria-hidden="true"/>{statLabels[echo.mainStat.key]}</span><strong>{formatStat(echo.mainStat.key, echo.mainStat.value)}</strong></div><div className="secondary-main-stat"><span><img className="echo-stat-icon" src={statIconSource(secondary.key)} alt="" aria-hidden="true"/>{statLabels[secondary.key]}</span><strong>{formatStat(secondary.key, secondary.value)}</strong></div></div>
-    <div className="substats">{effectiveSubStats(echo).map((stat, index) => { const tier = substatTierPoints(stat.key, stat.value); return <div key={`${stat.key}-${index}`}><span><img className="echo-stat-icon" src={statIconSource(stat.key)} alt="" aria-hidden="true"/>{statLabels[stat.key]}</span><b className={`roll-tier-${tier}`} title={tier ? `Roll tier ${tier}/8` : 'Unknown roll tier'}>{formatStat(stat.key, stat.value)}</b></div> })}</div>
+    <div className="substats">{effectiveSubStats(echo).map((stat, index) => {
+      const tier = substatRollTier(stat.key, stat.value)
+      const tierCount = tunableRolls[stat.key]?.length ?? 0
+      const colorTier = tierCount ? Math.ceil(tier / tierCount * 8) : 0
+      return <div key={`${stat.key}-${index}`}><span><img className="echo-stat-icon" src={statIconSource(stat.key)} alt="" aria-hidden="true"/>{statLabels[stat.key]}</span><b className={`roll-tier-${colorTier}`} title={tier ? `Roll tier ${tier}/${tierCount}` : 'Unknown roll tier'}>{formatStat(stat.key, stat.value)}</b></div>
+    })}</div>
     {gradeTone && <EchoWaveform paused={staticWaveform}/>}
     <footer>{displayedGrade && <><span>{displayedScoreLabel}</span>{scoreDetail ? <span className="echo-score-action" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}><CalculatedValue detail={scoreDetail}><strong className={`echo-score ${gradeTone ? `grade-${gradeTone}` : ''}`} title={displayedGradeTitle}>{displayedGrade}</strong></CalculatedValue></span> : <strong className={`echo-score ${gradeTone ? `grade-${gradeTone}` : ''}`} title={displayedGradeTitle}>{displayedGrade}</strong>}</>}{actions}</footer>
     {(equipment || equipmentContext?.ownedIds.has(echo.id)) && <div className="echo-equipment">

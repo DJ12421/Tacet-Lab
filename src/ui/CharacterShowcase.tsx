@@ -9,7 +9,7 @@ import { characterSubstatScoreKeys } from '../game-data/character-substat-prefer
 import { generatedSonataIconSources } from '../game-data/sonatas.generated'
 import { effectiveSubStats, mainStatKeysByCost } from '../game-data/echo-main-stats'
 import { echoRollRating } from '../domain/echo-grade'
-import { resolveCharacterSubstatProfile, scoreCharacterSubstats } from '../domain/character-substat-score'
+import { characterSubstatGradeBands, perfectCharacterSubstatPercentage, resolveCharacterSubstatProfile, scoreCharacterSubstats } from '../domain/character-substat-score'
 import { setEchoSlot as assignEchoSlot } from '../domain/echo-slots'
 import { createLocalId } from '../domain/id'
 import { resolveLoadout, type LoadoutCollections } from '../domain/loadouts'
@@ -248,12 +248,13 @@ const echoRarityOptions = [5, 4, 3, 2]
 const echoMainStatOptions = [...new Set(Object.values(mainStatKeysByCost).flat())]
 
 export function EchoPicker({ slot, characterId, currentIds, echoes, accentClass, refresh, onClose, onSelect }: { slot: number; characterId: string; currentIds: string[]; echoes: Echo[]; accentClass: string; refresh: () => Promise<void>; onClose: () => void; onSelect?: (echoIds: string[], next?: Echo) => Promise<boolean | void> }) {
-  const pageSize = 30
+  const pageSize = 25
   const preferences = useMemo(() => readPickerPreferences(characterId, 'echo'), [characterId])
   const statKeys = Object.keys(statLabels) as StatKey[]
   const [editingEcho, setEditingEcho] = useState<Echo | null>(null)
   const characterSubstatProfile = useContext(CharacterSubstatProfileContext)
   const currentId = currentIds[slot]
+  const equippedSlots = useMemo(() => new Map(currentIds.map((id, index) => [id, index] as const)), [currentIds])
   const [query, setQuery] = useState(() => typeof preferences.query === 'string' ? preferences.query : '')
   const [costs, setCosts] = useState(() => savedSelection(preferences.costs, echoCostOptions, echoCostOptions))
   const [rarities, setRarities] = useState(() => savedSelection(preferences.rarities, echoRarityOptions, echoRarityOptions))
@@ -278,7 +279,7 @@ export function EchoPicker({ slot, characterId, currentIds, echoes, accentClass,
     return [echo.id, {
       substats,
       rollRating: echoRollRating(echo),
-      characterScore: characterSubstatProfile ? scoreCharacterSubstats(echo, characterSubstatProfile).percentage : undefined,
+      characterScore: characterSubstatProfile ? scoreCharacterSubstats(echo, characterSubstatProfile) : undefined,
       searchText: `${echo.name} ${echo.sonata} ${statLabels[echo.mainStat.key]} ${substats.map((stat) => statLabels[stat.key]).join(' ')}`.toLowerCase()
     }] as const
   })), [characterSubstatProfile, echoes])
@@ -293,12 +294,19 @@ export function EchoPicker({ slot, characterId, currentIds, echoes, accentClass,
     (assignment === 'all' || Boolean(echo.equippedBy) === (assignment === 'equipped')) &&
     (!deferredQuery || echoMeta.get(echo.id)?.searchText.includes(deferredQuery))
   ).sort((left, right) => {
+    const slotOrder = (equippedSlots.get(left.id) ?? Number.MAX_SAFE_INTEGER)
+      - (equippedSlots.get(right.id) ?? Number.MAX_SAFE_INTEGER)
+    if (slotOrder) return slotOrder
     if (characterSubstatProfile) {
-      return (echoMeta.get(right.id)?.characterScore ?? 0) - (echoMeta.get(left.id)?.characterScore ?? 0)
+      const leftScore = echoMeta.get(left.id)?.characterScore
+      const rightScore = echoMeta.get(right.id)?.characterScore
+      return Number(Boolean(rightScore?.valid)) - Number(Boolean(leftScore?.valid))
+        || (rightScore?.desiredSubstatCount ?? 0) - (leftScore?.desiredSubstatCount ?? 0)
+        || (rightScore?.percentage ?? 0) - (leftScore?.percentage ?? 0)
         || left.name.localeCompare(right.name)
     }
     return (echoMeta.get(right.id)?.rollRating.average ?? 0) - (echoMeta.get(left.id)?.rollRating.average ?? 0) || left.name.localeCompare(right.name)
-  }), [assignment, characterSubstatProfile, costs, deferredQuery, echoes, echoMeta, lockState, mainStats, rarities, showExcluded, sonatas, subStats])
+  }), [assignment, characterSubstatProfile, costs, deferredQuery, echoes, echoMeta, equippedSlots, lockState, mainStats, rarities, showExcluded, sonatas, subStats])
   useEffect(() => setPage(1), [assignment, costs, deferredQuery, lockState, mainStats, rarities, showExcluded, sonatas, subStats])
   const pageCount = Math.max(1, Math.ceil(options.length / pageSize))
   const currentPage = Math.min(page, pageCount)
@@ -708,12 +716,27 @@ export function CharacterShowcase({ character, characters, catalog, weapons, ech
     />}
     {scoreEditorOpen && <SubstatWeightEditor characterName={catalog.name} characterIconSourceUrl={catalog.iconSourceUrl} accentClass={`cs-element-${catalog.element.toLowerCase()}`} initialWeights={characterSubstatProfile.weights} recommendedWeights={recommendedSubstatProfile.weights} initialEnergyRegenMinimum={settings.characterEnergyRegenMinimums[catalog.id] ?? 0} onSave={saveSubstatWeights} onReset={resetSubstatWeights} onClose={() => setScoreEditorOpen(false)}/>}
     {scoreInfoOpen && createPortal(<div className={`modal-backdrop roll-quality-backdrop cs-element-${catalog.element.toLowerCase()}`} onMouseDown={() => setScoreInfoOpen(false)}><Panel className="roll-quality-modal cs-score-info-modal" role="dialog" aria-modal="true" aria-labelledby="substat-score-info-title" onMouseDown={(event) => event.stopPropagation()}>
-      <header><div><span className="eyebrow">Character-specific Echo evaluation</span><h2 id="substat-score-info-title">How Substat Score works</h2></div><button className="close" aria-label="Close Substat Score information" onClick={() => setScoreInfoOpen(false)}>×</button></header>
+      <header><h2 id="substat-score-info-title">How Substat Score works</h2><button className="close" aria-label="Close Substat Score information" onClick={() => setScoreInfoOpen(false)}>×</button></header>
       <div className="roll-quality-scroll">
-      <p>Substat Score rates the Echo rolls on {catalog.name} against this character's preferred stats. It rates roll quality, not damage. To compare combat damage, use the current and candidate builds in Optimizer with a reviewed target.</p>
-      <section><h3>1. Rate each roll</h3><p>Each percentage stat has eight possible roll values. The lowest earns 1 tier point, the highest earns 8. Flat HP, ATK, and DEF always earn 3 tier points.</p><div className="roll-tier-legend"><span className="tier-low">1 · White</span><span className="tier-mid">2 · Green</span><span className="tier-high">3–4 · Blue</span><span className="tier-strong">5–6 · Purple</span><span className="tier-perfect">7–8 · Gold</span></div></section>
-      <section><h3>2. Value the stats this character wants</h3><p>Multiply each roll's tier points by that stat's priority for {catalog.name}. Higher priority means more points; an unlisted stat earns zero. You can adjust priorities in the score settings. Energy Regen (ER) is handled separately.</p><div className="score-weight-legend"><span className="weight-4">4 Highest</span><span className="weight-3">3 Strong</span><span className="weight-2">2 Useful</span><span className="weight-1">1 Marginal</span></div><div className="quality-formula"><b>Roll tier</b><span>×</span><b>Character priority</b><span>= points</span></div></section>
-      <section><h3>3. Compare with a good build</h3><p>100% means the five best weighted stats on each Echo have fourth-tier percentage rolls (flat stats use their fixed 3 points). Better rolls can push the score past 100%. The score combines points from all five Echoes; empty slots still count against the reference. If an Echo has an ER roll, that slot is removed from both its points and its reference.</p><div className="quality-formula"><b>Earned points</b><span>÷</span><b>Five Echo reference points</b><span>× 100 = score %</span></div><p>If total ER falls below your configured target, the displayed grade drops one step, but the percentage stays the same. The card also shows how much ER is missing. An asterisk (*) means an Echo or its rolls are missing, so the score is provisional.</p><div className="score-grade-legend"><span className="grade-e">E<small>0–9.9%</small></span><span className="grade-d">D<small>10–29.9%</small></span><span className="grade-c">C<small>30–49.9%</small></span><span className="grade-b">B<small>50–69.9%</small></span><span className="grade-a">A<small>70–89.9%</small></span><span className="grade-s">S<small>90–99.9%</small></span><span className="grade-ss">SS<small>100–109.9%</small></span><span className="grade-sss">SSS<small>110%+</small></span></div></section>
+        <section>
+          <h3>1. Rate the roll</h3>
+          <p>The 40% base rewards getting the right stat. The other 60% gives roll quality more room to matter. Squaring the tier ratio makes a 6/8 → 7/8 upgrade worth more than a 2/8 → 3/8 upgrade.</p>
+        </section>
+        <section>
+          <h3>2. Apply character priorities</h3>
+          <p>{catalog.name}'s priorities determine how much each stat is worth. A priority of 0 earns no points.</p>
+          <div className="score-weight-legend" role="group" aria-label="Example priority weights"><span className="weight-4">4 Highest</span><span className="weight-3">3 Strong</span><span className="weight-2">2 Useful</span><span className="weight-1">1 Marginal</span></div>
+          <div className="quality-formula"><b>[0.4 + 0.6 × (Tier ÷ Max tier)<sup>2</sup>]</b><span>×</span><b>Stat priority</b><span>= Roll points</span></div>
+          <p><strong>Example:</strong> A 4/8 roll earns 55% of its possible points. At priority 4, that's <strong>2.2 points</strong>.</p>
+        </section>
+        <section>
+          <h3>3. Compare with a perfect build</h3>
+          <p>Up to five top priorities set each Echo's maximum. A perfect build scores <strong>{perfectCharacterSubstatPercentage}%</strong>. An asterisk (*) marks an incomplete Echo or build.</p>
+          <div className="quality-formula"><b>Earned points</b><span>÷</span><b>Maximum points</b><span>× {perfectCharacterSubstatPercentage} = Score %</span></div>
+          <p><strong>Example:</strong> With 25 rolls like that, you earn 55 of 100 possible points. 55 ÷ 100 × {perfectCharacterSubstatPercentage} = <strong>110% (SS)</strong>.</p>
+          <div className="score-grade-legend" role="group" aria-label="Score ranges by grade">{characterSubstatGradeBands.map(({ grade, minimum }, index) => <span className={`grade-${grade.toLowerCase()}`} key={grade}>{grade}<small>{minimum}–{index ? `<${characterSubstatGradeBands[index - 1].minimum}` : perfectCharacterSubstatPercentage}%</small></span>).reverse()}</div>
+          <p>Missing your Energy Regen target drops the build grade one step. The score stays the same.</p>
+        </section>
       </div>
     </Panel></div>, document.body)}
   </section></CharacterSubstatProfileContext.Provider>

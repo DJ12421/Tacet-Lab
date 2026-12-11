@@ -109,7 +109,6 @@ export const AnimatedCharacterPortrait = forwardRef<AnimatedCharacterPortraitHan
 
     let disposed = false
     let app: Application | undefined
-    let activePortrait: Spine | undefined
     let spineAtlas: TextureAtlas | undefined
     let resizeObserver: ResizeObserver | undefined
     let intersectionObserver: IntersectionObserver | undefined
@@ -118,7 +117,6 @@ export const AnimatedCharacterPortrait = forwardRef<AnimatedCharacterPortraitHan
     const updatePlayback = () => {
       if (!app) return
       const playing = !pausedRef.current && isIntersecting && isFocused && document.visibilityState === 'visible'
-      if (activePortrait) activePortrait.state.timeScale = playing ? 1 : 0
       if (playing) app.start()
       else app.stop()
     }
@@ -144,7 +142,6 @@ export const AnimatedCharacterPortrait = forwardRef<AnimatedCharacterPortraitHan
       app?.destroy(true, { children: true, texture: false, baseTexture: false })
       if (appRef.current === app) appRef.current = undefined
       app = undefined
-      activePortrait = undefined
       spineAtlas?.dispose()
       spineAtlas = undefined
     }
@@ -161,6 +158,7 @@ export const AnimatedCharacterPortrait = forwardRef<AnimatedCharacterPortraitHan
           backgroundAlpha: 0,
           antialias: true,
           autoDensity: true,
+          autoStart: false,
           preserveDrawingBuffer: false,
           resolution: portraitResolution(renderScale)
         })
@@ -219,8 +217,9 @@ export const AnimatedCharacterPortrait = forwardRef<AnimatedCharacterPortraitHan
         }
 
         const portrait = new Spine(resource.spineData)
-        activePortrait = portrait
-        portrait.autoUpdate = true
+        // Advance only on playback ticks so rendering a still frame stays still.
+        portrait.autoUpdate = false
+        runtimeApp.ticker.add(() => portrait.update(runtimeApp.ticker.deltaMS / 1000))
         const animation = portrait.spineData.animations.find((entry) => entry.name.toLowerCase() === 'idle')
           ?? portrait.spineData.animations[0]
         if (animation) portrait.state.setAnimation(0, animation.name, true)
@@ -245,6 +244,7 @@ export const AnimatedCharacterPortrait = forwardRef<AnimatedCharacterPortraitHan
           portrait.scale.set(scale)
           portrait.pivot.set(characterCenterX, bounds.y + bounds.height / 2)
           portrait.position.set(x + artWidth / 2, y + artHeight / 2)
+          if (!runtimeApp.ticker.started) runtimeApp.render()
         }
         fitPortraitRef.current = fitPortrait
         fitPortrait()

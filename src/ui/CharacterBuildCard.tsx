@@ -2,15 +2,14 @@ import { forwardRef, useEffect, useMemo, useRef, useState, type CSSProperties, t
 import { createPortal } from 'react-dom'
 import type { AppSettings, Echo, OwnedCharacter, StatKey } from '../domain/types'
 import { scoreCharacterBuildSubstats, scoreCharacterSubstats, type CharacterSubstatProfile } from '../domain/character-substat-score'
-import { substatTierPoints } from '../domain/echo-roll-tier'
 import { effectiveSubStats, fixedSecondaryMainStat } from '../game-data/echo-main-stats'
 import { echoCatalog, sonataCatalog, statLabels, type CharacterCatalogEntry } from '../game-data'
 import { generatedSonataIconSources } from '../game-data/sonatas.generated'
 import { skillTreeStatLine } from '../game-data/passive-stats'
 import { tunableRolls } from '../game-data/tunable-rolls'
-import type { CalculationDetail } from './CalculationDetails'
+import { CalculatedValue, type CalculationDetail } from './CalculationDetails'
 import { AnimatedCharacterPortrait, type AnimatedCharacterPortraitHandle } from './AnimatedCharacterPortrait'
-import { Icon } from './components'
+import { characterSubstatDetail, Icon } from './components'
 import { EchoWaveform } from './EchoWaveform'
 import { SkillCircleWave } from './SkillCircleWave'
 import { statIconSource, weaponStatIconSource } from './stat-icons'
@@ -402,7 +401,6 @@ function RollBreakdown({ stat }: { stat: { key: StatKey; value: number } }) {
 }
 
 export function echoRollGradeClass(stat: { key: StatKey; value: number }) {
-  if (substatTierPoints(stat.key, stat.value) === 3) return 'roll-color-blue'
   const breakdown = echoRollBreakdown(stat)
   if (!breakdown.valid || breakdown.tierCount < 2) return 'roll-color-unknown'
   const quality = breakdown.tier / breakdown.tierCount
@@ -418,7 +416,9 @@ function EchoRow({ echo, index, profile, editable, onOpen, debugSection, debugCl
   const substats = effectiveSubStats(echo)
   const score = scoreCharacterSubstats(echo, profile)
   const sonataIconSourceUrl = generatedSonataIconSources[echo.sonata]
-  const scoreText = score.valid && score.grade ? `${score.grade} · ${score.percentage.toFixed(1)}%${score.provisional ? '*' : ''}` : profile.maximum > 0 ? 'Unverified' : 'Unconfigured'
+  const scorePercentage = score.valid && score.grade ? score.percentage.toFixed(1) : undefined
+  const scoreLabel = scorePercentage === undefined ? undefined : `${scorePercentage}%${score.provisional ? '*' : ''}`
+  const scoreText = scoreLabel ? `${score.grade} · ${scoreLabel}` : profile.maximum > 0 ? 'Unverified' : 'Unconfigured'
   const scoreGradeClass = score.valid && score.grade ? `cbc-score-grade-${score.grade.toLowerCase()}` : ''
   const artShape = curvedRect && curvedEchoArtShape(curvedRect, debugSection)
   return <article className={`cbc-echo-row cbc-echo-slot-${index} ${index === 0 ? 'is-main' : ''} ${editable ? 'is-editable' : ''} ${colorGrades ? 'is-grade-colored' : ''} ${showRollTracks ? '' : 'is-roll-track-hidden'} ${debugClassName}`} data-debug-section={debugSection} data-echo-slot={index} draggable={editable} style={debugStyle} role={editable ? 'button' : undefined} aria-label={editable ? `Switch ${echo.name}` : `${echo.name} Echo`} tabIndex={0} onClick={editable ? onOpen : undefined} onKeyDown={editable ? (event) => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onOpen() } } : undefined}>
@@ -440,7 +440,12 @@ function EchoRow({ echo, index, profile, editable, onOpen, debugSection, debugCl
         <small><img src={statIconSource(stat.key)} alt="" aria-hidden="true"/>{statLabels[stat.key]}</small><b className={colorGrades ? echoRollGradeClass(stat) : ''}>{formatStat(stat.key, stat.value)}</b>{showRollTracks && <RollBreakdown stat={stat}/>}
       </span>
     })}</div>
-    <div className="cbc-echo-score" aria-label={`Substat score ${scoreText}`} title="Substat score"><strong className={scoreGradeClass}>{score.valid && score.grade ? score.grade : '—'}</strong><small>{score.valid && score.grade ? `${score.percentage.toFixed(1)}%${score.provisional ? '*' : ''}` : scoreText}</small></div>
+    <div className="cbc-echo-score" onClick={(event) => event.stopPropagation()}>
+      <CalculatedValue detail={characterSubstatDetail(score, profile, echo.name)} ariaLabel={`Show substat score calculation for ${echo.name}: ${scoreText}`}>
+        <strong className={scoreGradeClass}>{score.valid && score.grade ? score.grade : '—'}</strong>
+        <small className={(scorePercentage?.length ?? 0) >= 5 ? 'is-wide-score' : undefined}>{scoreLabel ?? scoreText}</small>
+      </CalculatedValue>
+    </div>
   </article>
 }
 
@@ -916,7 +921,7 @@ export const CharacterBuildCard = forwardRef<HTMLDivElement, CharacterBuildCardP
             const value = key === 'tuneBreakBoost' ? Number(detail.value) : key === 'incomingHealingBonus' ? model.incomingHealingBonus : model.finalStats[key as keyof typeof model.finalStats] ?? 0
             return <div className={`cbc-stat-row${highlightedStat === key ? ' is-active' : ''}`} style={echoLayoutPreset === 'curved' ? curvedStatRowStyle(curvedStatsRect, curvedStatRowHeight, index) : undefined} key={key} tabIndex={0} onMouseEnter={() => setHighlightedStat(key)} onMouseLeave={() => setHighlightedStat(null)} onFocus={() => setHighlightedStat(key)} onBlur={() => setHighlightedStat(null)}><StatIcon stat={key}/><span>{label}</span><b>{key === 'tuneBreakBoost' ? Number(value).toFixed(1) : formatStat(key as StatKey, Number(value))}</b></div>
           })}</div>
-          <div className="cbc-build-score" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}><EchoWaveform/><span>Substat score</span><div><strong>{buildScore.grade ?? '—'}</strong><b title={buildScore.energyRequirementMet ? undefined : `Energy Regen target: ${energyRegenMinimum}%`}>{buildScore.label}</b><button type="button" className="cbc-build-score-info" aria-label="How Substat Score works" title="How Substat Score works" onClick={onShowScoreInfo}>?</button></div></div>
+          <div className="cbc-build-score" onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}><EchoWaveform paused={pauseLivePortrait}/><span>Substat score</span><div><strong>{buildScore.grade ?? '—'}</strong><b title={buildScore.energyRequirementMet ? undefined : `Energy Regen target: ${energyRegenMinimum}%`}>{buildScore.label}</b><button type="button" className="cbc-build-score-info" aria-label="How Substat Score works" title="How Substat Score works" onClick={onShowScoreInfo}>?</button></div></div>
         </section>
 
         <section className={`${debugSectionClass('weapon', `cbc-weapon${echoLayoutPreset === 'curved' ? '' : ' cbc-glass'} ${editable ? 'is-editable' : ''}`)}${weaponContributes ? ' is-contributing-source-panel' : ''}`} data-debug-section="weapon" style={echoLayoutPreset === 'curved' ? curvedWeaponStyle : weaponStyle} tabIndex={editable ? 0 : undefined} onClick={editable ? onOpenWeapon : undefined} onKeyDown={editable ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onOpenWeapon() } } : undefined}>
