@@ -13,7 +13,8 @@ const NORMALIZED_ATLAS_PATHS = [
   '/portraits/Portraits_Xiangliyao/',
   '/portraits/Portraits_Zanni/',
   '/Character/C_Xin_01/',
-  '/Character/C_SuoMing_01/'
+  '/Character/C_SuoMing_01/',
+  '/Character/C_LiLi_01/'
 ]
 
 interface AnimatedCharacterPortraitProps {

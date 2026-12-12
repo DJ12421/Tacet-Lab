@@ -42,6 +42,10 @@ const quickStarts = [
 ]
 
 const changelogEntries = [
+  { hash: '', date: 'Dec 12, 2026', title: 'Plan character and weapon upgrades in Ascension Planner, with saved current and target setups and material totals by source' },
+  { hash: '', date: 'Dec 12, 2026', title: 'Filter materials to one ascension plan and track collected quantities across all plans' },
+  { hash: '', date: 'Dec 12, 2026', title: 'Follow the Ascension Planner live guide from the catalog picker through upgrade setup and collection' },
+  { hash: '', date: 'Dec 12, 2026', title: 'Add Lily’s Echo substat priorities, correct her live portrait rendering, and brighten navigation icons' },
   { hash: '', date: 'Dec 11, 2026', title: 'Click an Echo score on the build card to see roll tiers, stat priorities, points, and the final calculation' },
   { hash: '', date: 'Dec 11, 2026', title: 'Rework Substat Score with a 200% perfect-build benchmark, actual flat-stat roll tiers, and an updated scoring guide' },
   { hash: '', date: 'Dec 11, 2026', title: 'List equipped Echoes first in the picker, then rank candidates by desired substats and score' },

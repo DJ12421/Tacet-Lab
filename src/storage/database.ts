@@ -5,6 +5,7 @@ import { generatedWeaponSummaries as weaponCatalog } from '../game-data/weapon-s
 import { effectiveSubStats, maxSubStatsForLevel, normalizeEchoMainStat } from '../game-data/echo-main-stats'
 import type { AccountDocument, AppSettings, Build, Echo, EquippedLoadout, LoadoutSourceRef, OptimizerProfile, OptimizerRun, OwnedCharacter, OwnedWeapon, Team, TeamMember, TheorycraftBuild } from '../domain/types'
 import { createLocalId } from '../domain/id'
+import type { AscensionPlan } from '../domain/resource-calculator'
 import { setEchoSlot, trimEmptyEchoSlots } from '../domain/echo-slots'
 import { clearCharacterArtwork } from './character-art-cache'
 import { dedupeBySubstatKey, duplicateSubstatKeys } from '../domain/echo-substats'
@@ -22,6 +23,7 @@ class TacetDatabase extends Dexie {
   optimizerProfiles!: EntityTable<OptimizerProfile, 'id'>
   optimizerRuns!: EntityTable<OptimizerRun, 'id'>
   settings!: EntityTable<SettingsRow, 'id'>
+  ascensionPlans!: EntityTable<AscensionPlan, 'id'>
 
   constructor() {
     super('tacet-lab')
@@ -148,6 +150,7 @@ class TacetDatabase extends Dexie {
         })
       })
     })
+    this.version(8).stores({ ascensionPlans: 'id, createdAt' })
     const assertUniqueSubstats = (echo: Pick<Echo, 'subStats'>) => {
       if (duplicateSubstatKeys(echo.subStats).length) throw new Error('Each Echo substat type can only appear once.')
     }

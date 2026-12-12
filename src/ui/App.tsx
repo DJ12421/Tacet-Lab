@@ -38,10 +38,10 @@ const nav: NavItem[] = [
   { view: 'characters', label: 'Characters', icon: 'characters.svg' },
   { view: 'teams', label: 'Teams', icon: 'teams.webp' },
   { view: 'scanner', label: 'Scanner', legacyIcon: 'scan' },
-  { view: 'resource-calculator', label: 'Resource Calculator', legacyIcon: 'calculator' }
+  { view: 'ascension-planner', label: 'Ascension Planner', legacyIcon: 'calculator' }
 ]
 const mobilePrimaryNav = nav.filter((item) => ['dashboard', 'echoes', 'characters', 'teams'].includes(item.view))
-const mobileMoreNav = (['weapons', 'archive', 'scanner', 'resource-calculator'] as AppView[]).flatMap((view) => nav.find((item) => item.view === view) ?? [])
+const mobileMoreNav = (['weapons', 'archive', 'scanner', 'ascension-planner'] as AppView[]).flatMap((view) => nav.find((item) => item.view === view) ?? [])
 const sidebarPinStorageKey = 'tacet-lab-sidebar-pinned'
 const themes: AppSettings['theme'][] = ['spectro', 'glacio', 'fusion', 'electro', 'aero', 'havoc', 'light', 'custom']
 const customThemeLabels: Record<keyof CustomThemeColors, string> = { accent: 'Accent', mint: 'Mint', background: 'Background', surface: 'Panels', text: 'Text' }
@@ -55,7 +55,7 @@ const viewPaths: Record<AppView, string> = {
   dashboard: '',
   archive: 'archive',
   scanner: 'scanner',
-  'resource-calculator': 'resource-calculator',
+  'ascension-planner': 'ascension-planner',
   echoes: 'echoes',
   weapons: 'weapons',
   characters: 'characters',
@@ -90,7 +90,7 @@ const archivePathTabs: Record<string, ArchiveTab> = {
   echoes: 'echoes'
 }
 const teamSections = new Set<TeamSection>(['overview', 'forte', 'setup', 'damage', 'optimize', 'theorizer', 'rotation'])
-const routeHeads = new Set(['home', ...Object.values(viewPaths).filter(Boolean)])
+const routeHeads = new Set(['home', 'resource-calculator', ...Object.values(viewPaths).filter(Boolean)])
 const initialUrl = new URL(window.location.href)
 const restoredRoute = initialUrl.searchParams.get('__route')
 const initialSegments = initialUrl.pathname.split('/').filter(Boolean)
@@ -113,6 +113,7 @@ function routeSegments() {
 
 function routeFromLocation(): AppRoute {
   const [head = 'home', second, third, fourth, fifth] = routeSegments()
+  if (head === 'resource-calculator') return { view: 'ascension-planner' }
   if (head === 'privacy') return { view: 'guides', guide: 'privacy' }
   if (head === 'guides') return { view: 'guides', guide: second }
   if (head === 'archive') return { view: 'archive', archiveTab: archivePathTabs[second] ?? 'characters' }
@@ -439,7 +440,7 @@ export default function App() {
         {view === 'dashboard' && <HomeView echoes={data.echoes} characters={data.characters} weapons={data.weapons} builds={data.builds} teams={data.teams} roverGender={data.settings.roverGender} navigate={setView}/>}
         {view === 'archive' && <ArchiveView roverGender={data.settings.roverGender} tab={route.archiveTab ?? 'characters'} onTabChange={(archiveTab) => setRoute({ view: 'archive', archiveTab })}/>}
         {view === 'scanner' && <ScannerView echoes={data.echoes} refresh={data.refresh} onSessionRiskChange={setScannerSessionAtRisk}/>}
-        {view === 'resource-calculator' && <ResourceCalculatorView roverGender={data.settings.roverGender}/>}
+        {view === 'ascension-planner' && <ResourceCalculatorView roverGender={data.settings.roverGender}/>}
         {view === 'echoes' && <InventoryView echoes={data.echoes} builds={data.builds} equippedLoadouts={data.equippedLoadouts} characters={data.characters} refresh={data.refresh} openScanner={() => setView('scanner')}/>}
         {view === 'weapons' && <WeaponInventory owned={data.weapons} characters={data.characters} builds={data.builds} equippedLoadouts={data.equippedLoadouts} refresh={data.refresh} weaponIdentifier={route.weapon} onWeaponChange={(weapon) => setRoute({ view: 'weapons', weapon: weapon?.id })}/>}
         {view === 'characters' && <CharacterInventory owned={data.characters} weapons={data.weapons} echoes={data.echoes} builds={data.builds} equippedLoadouts={data.equippedLoadouts} theorycraftBuilds={data.theorycraftBuilds} teams={data.teams} settings={data.settings} roverGender={data.settings.roverGender} refresh={data.refresh} characterIdentifier={route.character} onCharacterChange={(entry) => setRoute({ view: 'characters', character: entry ? characterSlug(entry.name) : undefined })}/>}

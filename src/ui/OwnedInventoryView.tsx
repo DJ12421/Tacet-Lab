@@ -11,13 +11,13 @@ import { weaponStatsAtLevel } from './character-showcase-model'
 import { WeaponInventoryCard, weaponBuildCharacterIds, weaponBuildLabels } from './WeaponInventoryCard'
 import { statIconSource, weaponStatIconSource } from './stat-icons'
 import { weaponTypeIconSource } from './weapon-type-icons'
+import { WeaponCatalogPicker } from './InventoryCatalogPickers'
 import { BoundedNumberInput } from './BoundedNumberInput'
 
 const characterElements = [...new Set(characterCatalog.map((item) => item.element))]
 const characterRarities = [5, 4]
 const weaponTypes = [...new Set(weaponCatalog.map((item) => item.type))]
 const weaponRarities = [5, 4, 3, 2, 1]
-const weaponSecondaryStats = ['Crit. Rate', 'Crit. DMG', 'ATK', 'DEF', 'HP', 'Energy Regen'].filter((value) => weaponCatalog.some((item) => item.secondaryStat === value))
 
 function CatalogPicker({ title, query, setQuery, filters, children, onClose }: { title: string; query: string; setQuery: (value: string) => void; filters?: ReactNode; children: ReactNode; onClose: () => void }) {
   const characterPicker = title === 'Choose a character'
@@ -149,10 +149,9 @@ export function WeaponDetail({ weapon, characters, refresh, onClose }: { weapon:
 }
 
 export function WeaponInventory({ owned, characters = [], builds = [], equippedLoadouts, refresh, weaponIdentifier, onWeaponChange }: { owned: OwnedWeapon[]; characters?: OwnedCharacter[]; builds?: Build[]; equippedLoadouts?: EquippedLoadout[]; refresh: () => Promise<void>; weaponIdentifier?: string; onWeaponChange?: (weapon: OwnedWeapon | null) => void }) {
-  const [query, setQuery] = useState(''), [types, setTypes] = useState<string[]>(weaponTypes), [rarities, setRarities] = useState<number[]>(weaponRarities), [pickerOpen, setPickerOpen] = useState(false), [pickerQuery, setPickerQuery] = useState(''), [pickerTypes, setPickerTypes] = useState<string[]>(weaponTypes), [pickerRarities, setPickerRarities] = useState<number[]>(weaponRarities), [pickerStats, setPickerStats] = useState<string[]>(weaponSecondaryStats)
+  const [query, setQuery] = useState(''), [types, setTypes] = useState<string[]>(weaponTypes), [rarities, setRarities] = useState<number[]>(weaponRarities), [pickerOpen, setPickerOpen] = useState(false)
   const deferred = useDeferredValue(query.toLowerCase())
   const visible = useMemo(() => owned.map((item) => ({ item, catalog: weaponCatalog.find((entry) => entry.id === item.catalogId) })).filter(({ catalog }) => catalog && types.includes(catalog.type) && rarities.includes(catalog.rarity) && `${catalog.name} ${catalog.type} ${catalog.secondaryStat}`.toLowerCase().includes(deferred)).sort((left, right) => (right.catalog?.rarity ?? 0) - (left.catalog?.rarity ?? 0) || (left.catalog?.name ?? '').localeCompare(right.catalog?.name ?? '')), [deferred, owned, rarities, types])
-  const available = weaponCatalog.filter((entry) => pickerTypes.includes(entry.type) && pickerRarities.includes(entry.rarity) && pickerStats.includes(entry.secondaryStat) && entry.name.toLowerCase().includes(pickerQuery.trim().toLowerCase())).sort((left, right) => right.rarity - left.rarity || left.name.localeCompare(right.name))
   const selected = owned.find((item) => item.id === weaponIdentifier)
   const buildLabels = weaponBuildLabels(builds, characters)
   const buildCharacterIds = weaponBuildCharacterIds(builds, characters)
@@ -163,13 +162,7 @@ export function WeaponInventory({ owned, characters = [], builds = [], equippedL
     for (const weapon of owned) if (weapon.equippedBy) equippedWeaponOwners.set(weapon.id, weapon.equippedBy)
   }
   const add = async (catalogId: string) => { await db.weapons.add({ id: createLocalId(), catalogId, level: 1, rank: 1, locked: false, createdAt: Date.now() }); setPickerOpen(false); await refresh() }
-  const openWeaponPicker = () => {
-    setPickerQuery('')
-    setPickerTypes([...weaponTypes])
-    setPickerRarities([...weaponRarities])
-    setPickerStats([...weaponSecondaryStats])
-    setPickerOpen(true)
-  }
+  const openWeaponPicker = () => setPickerOpen(true)
   const update = async (item: OwnedWeapon, patch: Partial<OwnedWeapon>) => { await db.weapons.update(item.id, patch); await refresh() }
   const equipCard = async (item: OwnedWeapon, characterId: string) => {
     await setOwnedWeaponOwner(item.id, characterId || undefined)
@@ -188,7 +181,7 @@ export function WeaponInventory({ owned, characters = [], builds = [], equippedL
     {owned.length === 0 ? <div className="wv-empty"><div className="wv-empty-art"><img src={`${import.meta.env.BASE_URL}sidebar-icons/weapons.svg`} alt=""/></div><h2>Add your first weapon</h2><p>Choose from the full weapon catalog, then set its level and equip it.</p><button className="primary" onClick={openWeaponPicker}><Icon name="plus"/>Choose weapon</button></div>
       : visible.length === 0 ? <div className="wv-empty compact"><h2>No matches</h2><button className="text-button" onClick={() => { setQuery(''); setTypes(weaponTypes); setRarities(weaponRarities) }}>Clear filters</button></div>
       : <div className="wv-grid">{visible.map(({ item, catalog }) => { if (!catalog) return null; const compatible = characters.flatMap((character) => { const entry = characterCatalog.find((candidate) => candidate.id === character.catalogId); return entry?.weaponType.toLowerCase() === catalog.type.toLowerCase() ? [{ item: character, catalog: entry }] : [] }); return <WeaponInventoryCard weapon={item} catalog={catalog} onClick={() => onWeaponChange?.(item)} footer={<><CharacterEquipPicker value={equippedWeaponOwners.get(item.id)} options={compatible} buildLabel={buildLabels.get(item.id)?.join(', ')} buildCharacterIds={buildCharacterIds.get(item.id)} onChange={(characterId) => void equipCard(item, characterId)}/><button className={item.locked ? 'wv-icon-action active' : 'wv-icon-action'} title={item.locked ? 'Unlock' : 'Lock'} aria-label={item.locked ? 'Unlock weapon' : 'Lock weapon'} onClick={() => void update(item, { locked: !item.locked })}><Icon name={item.locked ? 'lock' : 'unlock'}/></button><button className="wv-icon-action remove" title={item.locked ? 'Unlock before removing' : 'Remove'} aria-label="Remove weapon" disabled={item.locked} onClick={() => void removeWeapon(item)}><Icon name="trash"/></button></>} key={item.id}/> })}</div>}
-    {pickerOpen && <CatalogPicker title="Choose a weapon" query={pickerQuery} setQuery={setPickerQuery} filters={<div className="catalog-picker-filters"><FilterChips label="Type" hideLabel values={weaponTypes} selected={pickerTypes} onChange={setPickerTypes} renderValue={(value) => <img className="weapon-type-filter-icon" src={weaponTypeIconSource(value)} alt={value} title={value}/>}/><FilterChips label="Secondary stat" hideLabel values={weaponSecondaryStats} selected={pickerStats} onChange={setPickerStats}/><FilterChips label="Rarity" hideLabel values={weaponRarities} selected={pickerRarities} onChange={setPickerRarities} renderValue={(value) => `${value} ★`}/></div>} onClose={() => setPickerOpen(false)}>{available.map((entry) => { const stats = weaponStatsAtLevel(entry, 90); return <button className={`catalog-choice weapon-choice rarity-${entry.rarity}`} key={entry.id} onClick={() => void add(entry.id)}><img src={entry.iconSourceUrl} alt=""/><span><strong>{entry.name}</strong><small>{entry.type} · {'★'.repeat(entry.rarity)}</small><span className="picker-weapon-stats"><b><img className="weapon-stat-icon" src={statIconSource('atk')} alt="" aria-hidden="true"/>ATK {stats.baseAtk}</b><b><img className="weapon-stat-icon" src={weaponStatIconSource(entry.secondaryStat)} alt="" aria-hidden="true"/>{entry.secondaryStat} {stats.secondaryStatValue}</b></span></span></button>})}</CatalogPicker>}
+    {pickerOpen && <WeaponCatalogPicker entries={weaponCatalog.map((item) => ({ ...item, ...weaponStatsAtLevel(item, 90) }))} onSelect={(id) => void add(id)} onClose={() => setPickerOpen(false)}/>}
     {selected && <WeaponDetail weapon={selected} characters={characters} refresh={refresh} onClose={() => onWeaponChange?.(null)}/>} 
   </section>
 }

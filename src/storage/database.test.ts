@@ -14,6 +14,19 @@ describe('local account persistence', () => {
 
   afterAll(() => db.close())
 
+  it('keeps ascension plans and their progress after reopening the database', async () => {
+    const plan = {
+      id: 'plan', createdAt: 1, choiceKey: 'resonator:Aemeath',
+      current: { point: { level: 20, ascended: true }, skillLevels: {}, unlockedUpgrades: [] },
+      target: { point: { level: 90 }, skillLevels: { 'Basic Attack': 10 }, unlockedUpgrades: ['4'] },
+      collectedMaterials: { 2: 15000 }
+    }
+    await db.ascensionPlans.add(plan)
+    db.close()
+    await db.open()
+    expect(await db.ascensionPlans.get(plan.id)).toEqual(plan)
+  })
+
   it('creates settings without seeding fabricated builds or teams', async () => {
     await ensureSeedData()
     await db.builds.clear()

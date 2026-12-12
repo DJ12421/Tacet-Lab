@@ -1,19 +1,22 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { liveQuery } from 'dexie'
 import {
-  ascensionMaterials, progressionPoints, requiredExperience, shellCreditId, summarizeResourcePlan, toggleUpgradeNode, upgradeMaterials,
-  type LevelCosts, type MaterialCost, type ProgressPoint
+  ascensionMaterials, materialTotals, progressionPoints, requiredExperience, shellCreditId, summarizeMaterialProgress, toggleUpgradeNode, upgradeMaterials,
+  type AscensionPlan, type AscensionSetup, type LevelCosts, type MaterialProgress, type ProgressPoint
 } from '../domain/resource-calculator'
+import { createLocalId } from '../domain/id'
+import { db } from '../storage/database'
 import { generatedCharacterSummaries } from '../game-data/character-summaries.generated'
 import type { GeneratedCharacterSummary, GeneratedWeaponSummary } from '../game-data/catalog-types.generated'
-import { characterResources, resourceDataVersion, resourceItems, weaponLevelExp, weaponResources, type CharacterResources } from '../game-data/resources'
+import { characterResources, resourceItems, weaponLevelExp, weaponResources, type CharacterResources } from '../game-data/resources'
 import { generatedWeaponSummaries } from '../game-data/weapon-summaries.generated'
 import { ArchiveCharacterCard, ArchiveWeaponCard } from './ArchiveEntryCard'
 import { BoundedNumberInput } from './BoundedNumberInput'
+import { CharacterCatalogPicker, WeaponCatalogPicker } from './InventoryCatalogPickers'
 import { Icon, PageHeader, Panel } from './primitives'
 import './resource-calculator.css'
 
 const modes = ['Resonator', 'Weapon'] as const
-type Mode = typeof modes[number]
 const formatCount = new Intl.NumberFormat('en')
 const expMaterials = {
   Resonator: { id: 43010004, exp: 20000, creditPercent: 35 },
@@ -23,9 +26,6 @@ const expMaterials = {
 type PlanChoice = {
   key: string
   name: string
-  subtitle: string
-  rarity: number
-  icon?: string
   exp: readonly number[]
   points: readonly ProgressPoint[]
   ascensions: LevelCosts
@@ -34,38 +34,27 @@ type PlanChoice = {
   | { mode: 'Weapon'; item: GeneratedWeaponSummary }
 )
 
-type UpgradeSetup = {
-  point: number
-  skillLevels: Partial<Record<string, number>>
-  unlockedUpgrades: string[]
-}
-
-type PlanEntry = { id: number; choiceKey: string; current: UpgradeSetup; target: UpgradeSetup }
-
 const resonatorChoices = generatedCharacterSummaries.flatMap((item) => {
   const character = characterResources[item.id]
   if (!character) return []
-  const choice: PlanChoice = {
-    key: 'resonator:' + item.name,
+  const choice = {
+    key: 'resonator:' + (item.name.startsWith('Rover:') ? item.name : item.id),
     mode: 'Resonator',
     name: item.name,
-    subtitle: item.element + ' · ' + item.weaponType,
-    rarity: item.rarity,
     item,
-    icon: item.iconSourceUrl,
     exp: character.exp.slice(1),
     points: progressionPoints(90, character.ascensions),
     ascensions: character.ascensions,
     character
-  }
+  } satisfies PlanChoice
   return [{ choice, gender: item.name.startsWith('Rover:') ? item.gender : null }]
 })
-const weaponChoices = generatedWeaponSummaries.flatMap((item): PlanChoice[] => {
+const weaponChoices = generatedWeaponSummaries.flatMap((item): Extract<PlanChoice, { mode: 'Weapon' }>[] => {
   const ascensions = weaponResources[item.id]
   if (!ascensions) return []
   return [{
-    key: 'weapon:' + item.id, mode: 'Weapon', name: item.name, subtitle: item.type, rarity: item.rarity,
-    item, icon: item.iconSourceUrl, exp: weaponLevelExp(item.rarity),
+    key: 'weapon:' + item.id, mode: 'Weapon', name: item.name,
+    item, exp: weaponLevelExp(item.rarity),
     points: progressionPoints(item.rarity <= 2 ? 70 : 90, ascensions), ascensions
   }]
 })
@@ -74,10 +63,14 @@ function pointLabel({ level, ascended }: ProgressPoint) {
   return 'Lv. ' + level + (ascended ? ' (ascended)' : '')
 }
 
-function estimateEntry(choice: PlanChoice, entry: PlanEntry) {
+function pointOrder({ level, ascended }: ProgressPoint) {
+  return level * 2 + Number(Boolean(ascended))
+}
+
+function estimateEntry(choice: PlanChoice, entry: AscensionPlan) {
   const { current, target } = entry
-  const from = choice.points[current.point]
-  const to = choice.points[target.point]
+  const from = current.point
+  const to = target.point
   const experience = requiredExperience(choice.exp, { from: from.level - 1, to: to.level - 1 })
   const costs = ascensionMaterials(choice.ascensions, from, to)
   const credits = Math.ceil(experience * expMaterials[choice.mode].creditPercent / 100)
@@ -89,71 +82,87 @@ function estimateEntry(choice: PlanChoice, entry: PlanEntry) {
   for (const upgrade of character?.upgrades ?? []) {
     if (target.unlockedUpgrades.includes(upgrade.id) && !current.unlockedUpgrades.includes(upgrade.id)) costs.push(...upgrade.costs)
   }
-  costs.push([shellCreditId, credits])
-  return { kind: choice.mode, experience, costs }
+  costs.push([shellCreditId, credits], [expMaterials[choice.mode].id, experience])
+  return materialTotals(costs)
 }
 
-type MaterialRow = { name: string; quantity: number; iconSourceUrl?: string }
+type MaterialRow = MaterialProgress & { id: number; name: string; iconSourceUrl?: string }
 
-function itemRow(id: number, quantity: number): MaterialRow {
+function itemRow(id: number, progress: MaterialProgress): MaterialRow {
   const item = resourceItems[id]
-  return { name: item?.name ?? 'Item ' + id, quantity, iconSourceUrl: item?.iconSourceUrl }
+  return { ...progress, id, name: item?.name ?? 'Item ' + id, iconSourceUrl: item?.iconSourceUrl }
 }
 
-function MaterialGroup({ title, rows }: { title: string; rows: readonly MaterialRow[] }) {
+function MaterialGroup({ title, rows, onToggle }: { title: string; rows: readonly MaterialRow[]; onToggle: (id: number) => void }) {
   if (!rows.length) return null
   return <section className="resource-summary-group">
     <h3>{title}</h3>
-    <dl className="resource-material-grid">
-      {rows.map(({ name, quantity, iconSourceUrl }) => <div className="panel resource-material-card" key={name}>
-        <dt>{iconSourceUrl ? <img src={iconSourceUrl} alt="" loading="lazy" decoding="async"/> : <Icon name="backpack"/>}{name}</dt>
-        <dd>{formatCount.format(quantity)}</dd>
-      </div>)}
-    </dl>
+    <div className="resource-material-grid">
+      {rows.map(({ id, name, quantity, collected, iconSourceUrl }) => <button type="button" className="panel resource-material-card" key={name}
+        aria-pressed={collected === quantity ? true : collected ? 'mixed' : false}
+        aria-label={`${name}, ${formatCount.format(collected)} of ${formatCount.format(quantity)} collected`} onClick={() => onToggle(id)}>
+        <span className="resource-material-name">{iconSourceUrl ? <img src={iconSourceUrl} alt="" loading="lazy" decoding="async"/> : <Icon name="backpack"/>}{name}</span>
+        <strong className="resource-material-count">{formatCount.format(collected)} / {formatCount.format(quantity)}</strong>
+      </button>)}
+    </div>
   </section>
 }
 
-function ResourceTotals({ estimates, entryCount }: { estimates: readonly ReturnType<typeof estimateEntry>[]; entryCount: number }) {
-  const { materials, experience } = summarizeResourcePlan(estimates)
+function ResourceTotals({ materials, entryCount, filteredName, clearFilter, toggleMaterial }: {
+  materials: ReadonlyMap<number, MaterialProgress>
+  entryCount: number
+  filteredName?: string
+  clearFilter: () => void
+  toggleMaterial: (id: number) => void
+}) {
   const currency = materials.get(shellCreditId)
   const sourceGroups = new Map<string, MaterialRow[]>()
-  for (const [id, quantity] of materials) {
-    if (id === shellCreditId) continue
+  for (const [id, progress] of materials) {
+    if (id === shellCreditId || modes.some((mode) => expMaterials[mode].id === id)) continue
     const source = resourceItems[id]?.source ?? 'Other materials'
     const rows = sourceGroups.get(source) ?? []
-    rows.push(itemRow(id, quantity))
+    rows.push(itemRow(id, progress))
     sourceGroups.set(source, rows)
   }
   const expRows = modes.flatMap((mode) => {
-    const quantity = experience.get(mode)
-    if (!quantity) return []
     const material = expMaterials[mode]
-    const equivalent = itemRow(material.id, Math.ceil(quantity / material.exp))
+    const progress = materials.get(material.id)
+    if (!progress) return []
+    const { quantity, collected } = progress
+    const equivalent = itemRow(material.id, {
+      quantity: Math.ceil(quantity / material.exp),
+      collected: collected === quantity ? Math.ceil(quantity / material.exp) : Math.floor(collected / material.exp)
+    })
     return [
-      { name: mode + ' EXP', quantity, iconSourceUrl: equivalent.iconSourceUrl },
+      { id: material.id, name: mode + ' EXP', ...progress, iconSourceUrl: equivalent.iconSourceUrl },
       { ...equivalent, name: equivalent.name + ' equivalent' }
     ]
   })
-  return <Panel className="resource-totals" aria-labelledby="resource-totals-heading">
+  return <Panel className="resource-totals" id="resource-totals" aria-labelledby="resource-totals-heading">
     <div className="resource-section-heading">
       <h2 id="resource-totals-heading">Total materials</h2>
-      <span>{entryCount} {entryCount === 1 ? 'card' : 'cards'}</span>
+      {filteredName ? <button type="button" className="secondary" onClick={clearFilter}>Show all plans</button>
+        : <span>{entryCount} {entryCount === 1 ? 'card' : 'cards'}</span>}
     </div>
-    {materials.size > 0 || experience.size > 0 ? <>
-      {[...sourceGroups].sort(([left], [right]) => left.localeCompare(right)).map(([source, rows]) =>
-        <MaterialGroup key={source} title={source} rows={rows.sort((left, right) => left.name.localeCompare(right.name))}/>)}
-      <MaterialGroup title="Currency" rows={currency ? [itemRow(shellCreditId, currency)] : []}/>
-      <MaterialGroup title="Experience" rows={expRows}/>
-      {experience.size > 0 && <p className="resource-note">Premium item equivalents are rounded up. Shell Credit totals use the required EXP before item rounding.</p>}
+    {filteredName && <p className="resource-note">Showing materials for {filteredName}.</p>}
+    {materials.size > 0 ? <>
+      {[...sourceGroups].sort(([left], [right]) => left.localeCompare(right)).map(([source, rows]) => {
+        // Catalog IDs keep each enemy drop and forgery family together in tier order.
+        const sortByFamily = source === 'Enemy drops' || source === 'Forgery Challenges'
+        const sortedRows = rows.sort((left, right) => sortByFamily ? left.id - right.id : left.name.localeCompare(right.name))
+        return <MaterialGroup key={source} title={source} rows={sortedRows} onToggle={toggleMaterial}/>
+      })}
+      <MaterialGroup title="Currency" rows={currency ? [itemRow(shellCreditId, currency)] : []} onToggle={toggleMaterial}/>
+      <MaterialGroup title="Experience" rows={expRows} onToggle={toggleMaterial}/>
     </> : <p className="resource-note">{entryCount ? 'Your selected upgrades do not require any materials.' : 'Add a card to see the combined cost here.'}</p>}
   </Panel>
 }
 
 function ForteSetup({ character, value, minimum, onChange }: {
   character: CharacterResources
-  value: UpgradeSetup
-  minimum?: UpgradeSetup
-  onChange: (setup: UpgradeSetup) => void
+  value: AscensionSetup
+  minimum?: AscensionSetup
+  onChange: (setup: AscensionSetup) => void
 }) {
   return <section className="resource-editor-section">
     <h3>Forte tree</h3>
@@ -196,12 +205,14 @@ function ForteSetup({ character, value, minimum, onChange }: {
 
 function UpgradeEditor({ choice, entry, onApply, onClose }: {
   choice: PlanChoice
-  entry: PlanEntry
-  onApply: (entry: PlanEntry) => void
+  entry: AscensionPlan
+  onApply: (entry: AscensionPlan) => Promise<unknown>
   onClose: () => void
 }) {
   const [step, setStep] = useState<'current' | 'target'>('current')
   const [draft, setDraft] = useState(entry)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState(false)
   const editor = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const scrollArea = useRef<HTMLDivElement>(null)
@@ -209,7 +220,7 @@ function UpgradeEditor({ choice, entry, onApply, onClose }: {
   const isTarget = step === 'target'
   const setup = draft[step]
   const character = choice.mode === 'Resonator' ? choice.character : undefined
-  const update = (value: UpgradeSetup) => setDraft((previous) => ({ ...previous, [step]: value }))
+  const update = (value: AscensionSetup) => setDraft((previous) => ({ ...previous, [step]: value }))
 
   useEffect(() => {
     if (editor.current && !editor.current.open) editor.current.showModal()
@@ -227,26 +238,45 @@ function UpgradeEditor({ choice, entry, onApply, onClose }: {
       skillLevels[skill.name] = Math.max(current.skillLevels[skill.name] ?? 1, target.skillLevels[skill.name] ?? 1)
     }
     setDraft({ ...draft, target: {
-      point: Math.max(current.point, target.point),
+      point: pointOrder(current.point) > pointOrder(target.point) ? current.point : target.point,
       skillLevels,
       unlockedUpgrades: [...new Set([...current.unlockedUpgrades, ...target.unlockedUpgrades])]
     } })
     setStep('target')
   }
 
-  return <dialog className="catalog-picker resource-editor" ref={editor} aria-labelledby={titleId} onClose={onClose}>
+  async function apply() {
+    setSaving(true)
+    setSaveError(false)
+    try {
+      await onApply(draft)
+      editor.current?.close()
+    } catch {
+      setSaveError(true)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return <dialog className="catalog-picker resource-editor" ref={editor} data-setup={step} aria-labelledby={titleId} onClose={onClose}
+    onCancel={(event) => { if (saving) event.preventDefault() }}>
     <header>
       <div>
         <span className="eyebrow">{isTarget ? 'Step 2 of 2' : 'Step 1 of 2'} · {choice.name}</span>
         <h2 ref={heading} tabIndex={-1} id={titleId}>{isTarget ? 'Target setup' : 'Current setup'}</h2>
       </div>
-      <button className="close" type="button" aria-label="Cancel upgrade editor" onClick={() => editor.current?.close()}>×</button>
+      <button className="close" type="button" aria-label="Cancel upgrade editor" disabled={saving} onClick={() => editor.current?.close()}>×</button>
     </header>
     <div className="resource-editor-body" ref={scrollArea}>
+      <div data-live-tutorial-host=""/>
       <section className="resource-editor-section">
         <label className="resource-level-field">{isTarget ? 'Target level' : 'Current level'}
-          <select value={setup.point} onChange={(event) => update({ ...setup, point: Number(event.target.value) })}>
-            {choice.points.map((point, index) => <option key={index} value={index} disabled={isTarget && index < draft.current.point}>{pointLabel(point)}</option>)}
+          <select value={pointOrder(setup.point)} onChange={(event) => {
+            const point = choice.points.find((option) => pointOrder(option) === Number(event.target.value))
+            if (point) update({ ...setup, point })
+          }}>
+            {choice.points.map((point) => <option key={pointOrder(point)} value={pointOrder(point)}
+              disabled={isTarget && pointOrder(point) < pointOrder(draft.current.point)}>{pointLabel(point)}</option>)}
           </select>
         </label>
         <p className="resource-note">{isTarget
@@ -256,124 +286,147 @@ function UpgradeEditor({ choice, entry, onApply, onClose }: {
       {character && <ForteSetup character={character} value={setup} minimum={isTarget ? draft.current : undefined} onChange={update}/>}
     </div>
     <footer className="resource-editor-actions">
-      {isTarget && <button type="button" className="secondary" onClick={() => setStep('current')}>Back</button>}
-      {isTarget ? <button type="button" className="primary" onClick={() => {
-        editor.current?.close()
-        onApply(draft)
-      }}>Apply plan</button> : <button type="button" className="primary" onClick={next}>Set target</button>}
+      {saveError && <p className="resource-note" role="alert">Couldn’t save the plan. Try again.</p>}
+      {isTarget && <button type="button" className="secondary" disabled={saving} onClick={() => setStep('current')}>Back</button>}
+      {isTarget ? <button type="button" className="primary" disabled={saving} onClick={() => void apply()}>{saving ? 'Saving…' : 'Apply plan'}</button>
+        : <button type="button" className="primary" onClick={next}>Set target</button>}
     </footer>
   </dialog>
 }
 
-function UpgradeCard({ choice, entry, costs, edit, remove }: {
+function UpgradeCard({ choice, entry, requirements, selected, select, edit, remove }: {
   choice: PlanChoice
-  entry: PlanEntry
-  costs: readonly MaterialCost[]
+  entry: AscensionPlan
+  requirements: ReadonlyMap<number, number>
+  selected: boolean
+  select: () => void
   edit: () => void
   remove: () => void
 }) {
-  const materialCount = new Set(costs.filter(([id, quantity]) => id !== shellCreditId && quantity > 0).map(([id]) => id)).size
-  const editButton = { 'aria-label': 'Edit upgrades for ' + choice.name, 'aria-haspopup': 'dialog' as const, onClick: edit }
-  return <Panel className="resource-card" aria-label={choice.name}>
-    {choice.mode === 'Resonator' ? <ArchiveCharacterCard item={choice.item} {...editButton}/>
-      : <ArchiveWeaponCard item={choice.item} {...editButton}/>}
+  const materialCount = requirements.size - Number(requirements.has(shellCreditId)) - Number(requirements.has(expMaterials[choice.mode].id))
+  const filterButton = { 'aria-label': 'Filter materials for ' + choice.name, 'aria-pressed': selected, 'aria-controls': 'resource-totals', onClick: select }
+  return <Panel className={'resource-card' + (selected ? ' is-selected' : '')} aria-label={choice.name}>
+    {choice.mode === 'Resonator' ? <ArchiveCharacterCard item={choice.item} {...filterButton}/>
+      : <ArchiveWeaponCard item={choice.item} {...filterButton}/>}
     <div className="resource-card-body">
       <div className="resource-card-meta">
-        <div><strong>{pointLabel(choice.points[entry.current.point])} → {pointLabel(choice.points[entry.target.point])}</strong>
+        <div><strong>{pointLabel(entry.current.point)} → {pointLabel(entry.target.point)}</strong>
           {materialCount > 0 && <span>{materialCount} {materialCount === 1 ? 'material' : 'materials'}</span>}
         </div>
-        <button type="button" className="wv-icon-action remove" aria-label={'Remove ' + choice.name} onClick={remove}><Icon name="trash"/></button>
+        <div className="resource-card-actions">
+          <button type="button" className="wv-icon-action" aria-label={'Edit upgrades for ' + choice.name} aria-haspopup="dialog" title="Edit upgrades" onClick={edit}><Icon name="edit"/></button>
+          <button type="button" className="wv-icon-action remove" aria-label={'Remove ' + choice.name} title="Remove plan" onClick={remove}><Icon name="trash"/></button>
+        </div>
       </div>
     </div>
   </Panel>
 }
 
 export function ResourceCalculatorView({ roverGender }: { roverGender: 'male' | 'female' }) {
-  const [entries, setEntries] = useState<PlanEntry[]>([])
-  const [editing, setEditing] = useState<{ choice: PlanChoice; entry: PlanEntry } | null>(null)
-  const [mode, setMode] = useState<Mode>('Resonator')
-  const [query, setQuery] = useState('')
-  const nextId = useRef(0)
-  const picker = useRef<HTMLDialogElement>(null)
-  const pickerSearch = useRef<HTMLInputElement>(null)
-  const choices = [
-    ...resonatorChoices.filter(({ gender }) => !gender || gender === roverGender).map(({ choice }) => choice),
-    ...weaponChoices
-  ]
-  const choicesByKey = new Map(choices.map((choice) => [choice.key, choice]))
-  const search = query.trim().toLowerCase()
-  const visibleChoices = choices.filter((choice) => choice.mode === mode && choice.name.toLowerCase().includes(search))
-  const cards = entries.flatMap((entry) => {
+  const [entries, setEntries] = useState<AscensionPlan[]>()
+  const [filterId, setFilterId] = useState<string | null>(null)
+  const [editing, setEditing] = useState<{ choice: PlanChoice; entry: AscensionPlan; isNew: boolean } | null>(null)
+  const [picker, setPicker] = useState<'Resonator' | 'Weapon' | null>(null)
+  const [storageError, setStorageError] = useState('')
+  useEffect(() => {
+    const subscription = liveQuery(() => db.ascensionPlans.orderBy('createdAt').toArray()).subscribe({
+      next: setEntries,
+      error: () => setStorageError('Couldn’t load saved plans.')
+    })
+    return () => subscription.unsubscribe()
+  }, [])
+  const characters = resonatorChoices.filter(({ gender }) => !gender || gender === roverGender).map(({ choice }) => choice)
+  const choicesByKey = new Map<string, PlanChoice>([...characters, ...weaponChoices].map((choice) => [choice.key, choice]))
+  const cards = (entries ?? []).flatMap((entry) => {
     const choice = choicesByKey.get(entry.choiceKey)
-    return choice ? [{ entry, choice, estimate: estimateEntry(choice, entry) }] : []
+    return choice ? [{ entry, choice, requirements: estimateEntry(choice, entry) }] : []
   })
+  const filteredCard = cards.find(({ entry }) => entry.id === filterId)
+  const shownCards = filteredCard ? [filteredCard] : cards
+  const materials = summarizeMaterialProgress(shownCards.map(({ entry, requirements }) => ({ requirements, collectedMaterials: entry.collectedMaterials })))
+
+  async function toggleMaterial(id: number) {
+    setStorageError('')
+    try {
+      await db.transaction('rw', db.ascensionPlans, async () => {
+        const saved = await db.ascensionPlans.bulkGet(shownCards.map(({ entry }) => entry.id))
+        const affected = saved.flatMap((entry) => {
+          if (!entry) return []
+          const choice = choicesByKey.get(entry.choiceKey)
+          const quantity = choice && estimateEntry(choice, entry).get(id)
+          return quantity ? [{ entry, quantity }] : []
+        })
+        const complete = affected.every(({ entry, quantity }) => (entry.collectedMaterials?.[id] ?? 0) >= quantity)
+        await Promise.all(affected.map(({ entry, quantity }) => db.ascensionPlans.update(entry.id, {
+          collectedMaterials: { ...entry.collectedMaterials, [id]: complete ? 0 : Math.max(quantity, entry.collectedMaterials?.[id] ?? 0) }
+        })))
+      })
+    } catch {
+      setStorageError('Couldn’t save collection progress. Try again.')
+    }
+  }
 
   function add(choice: PlanChoice) {
     const character = choice.mode === 'Resonator' ? choice.character : undefined
-    const entry: PlanEntry = {
-      id: nextId.current++,
+    const entry: AscensionPlan = {
+      id: createLocalId(),
+      createdAt: Date.now(),
       choiceKey: choice.key,
-      current: { point: 0, skillLevels: {}, unlockedUpgrades: [] },
+      current: { point: choice.points[0], skillLevels: {}, unlockedUpgrades: [] },
       target: {
-        point: choice.points.length - 1,
+        point: choice.points[choice.points.length - 1],
         skillLevels: Object.fromEntries((character?.skills ?? []).map(({ name }) => [name, 10])),
         unlockedUpgrades: character?.upgrades.map(({ id }) => id) ?? []
       }
     }
-    picker.current?.close()
-    setEditing({ choice, entry })
+    setPicker(null)
+    setEditing({ choice, entry, isNew: true })
   }
 
-  function apply(entry: PlanEntry) {
-    setEntries((current) => current.some((item) => item.id === entry.id)
-      ? current.map((item) => item.id === entry.id ? entry : item)
-      : [...current, entry])
+  async function remove(id: string) {
+    setStorageError('')
+    try {
+      await db.ascensionPlans.delete(id)
+    } catch {
+      setStorageError('Couldn’t remove the plan. Try again.')
+    }
   }
 
   return <div className="resource-calculator">
-    <PageHeader eyebrow="Upgrade planning" title="Resource Calculator"
-      description="Plan Resonator and weapon upgrades and see the combined costs by source."
-      actions={<button type="button" className="primary" aria-haspopup="dialog" onClick={() => {
-        setQuery('')
-        picker.current?.showModal()
-        pickerSearch.current?.focus()
-      }}><Icon name="plus"/> Add</button>}/>
-    <section className="resource-plan" aria-labelledby="resource-plan-heading">
-      <h2 id="resource-plan-heading">Upgrade plan</h2>
-      {cards.length > 0 && <p className="resource-note">Select a card to edit its upgrades.</p>}
-      {cards.length ? <div className="resource-card-grid">
-        {cards.map(({ entry, choice, estimate }) => <UpgradeCard key={entry.id} entry={entry} choice={choice} costs={estimate.costs}
-          edit={() => setEditing({ choice, entry })}
-          remove={() => setEntries((current) => current.filter((item) => item.id !== entry.id))}
-        />)}
-      </div> : <Panel className="resource-empty"><p>Add a Resonator or weapon to start your plan.</p></Panel>}
-    </section>
-    <ResourceTotals entryCount={cards.length} estimates={cards.map(({ estimate }) => estimate)}/>
-    <p className="resource-note">Version {resourceDataVersion} catalog. EXP starts at the beginning of the selected current level.</p>
+    <PageHeader eyebrow="Upgrade planning" title="Ascension Planner"
+      description="Plan Resonator and weapon upgrades and see the combined costs by source."/>
+    <div className="resource-workspace">
+      <section className="resource-plan" aria-labelledby="resource-plan-heading">
+        <header className="resource-section-heading">
+          <h2 id="resource-plan-heading">Upgrade plan</h2>
+          <div className="resource-plan-actions">
+            <button type="button" className="primary" aria-haspopup="dialog" onClick={() => setPicker('Resonator')}><Icon name="plus"/> Add character</button>
+            <button type="button" className="secondary" aria-haspopup="dialog" onClick={() => setPicker('Weapon')}><Icon name="plus"/> Add weapon</button>
+          </div>
+        </header>
+        {storageError && <p className="resource-note" role="alert">{storageError}</p>}
+        {cards.length > 0 && <p className="resource-note">Select a card to filter materials. Select a material to mark it as collected.</p>}
+        {cards.length ? <div className="resource-card-grid">
+          {cards.map(({ entry, choice, requirements }) => <UpgradeCard key={entry.id} entry={entry} choice={choice} requirements={requirements}
+            selected={filteredCard?.entry.id === entry.id}
+            select={() => setFilterId((current) => current === entry.id ? null : entry.id)}
+            edit={() => setEditing({ choice, entry, isNew: false })}
+            remove={() => void remove(entry.id)}
+          />)}
+        </div> : <Panel className="resource-empty"><p>{entries ? 'Add a character or weapon to start your plan.' : storageError ? 'Saved plans are unavailable.' : 'Loading saved plans…'}</p></Panel>}
+      </section>
+      <ResourceTotals materials={materials} entryCount={shownCards.length} filteredName={filteredCard?.choice.name}
+        clearFilter={() => setFilterId(null)} toggleMaterial={(id) => void toggleMaterial(id)}/>
+    </div>
 
-    <dialog className="catalog-picker resource-picker" ref={picker} aria-labelledby="resource-picker-title"
-      onClick={(event) => { if (event.target === event.currentTarget) picker.current?.close() }}>
-      <header>
-        <h2 id="resource-picker-title">Add to upgrade plan</h2>
-        <button className="close" type="button" aria-label="Close picker" onClick={() => picker.current?.close()}>×</button>
-      </header>
-      <div className="catalog-picker-tools">
-        <div className="segmented" role="group" aria-label="Upgrade type">
-          {modes.map((option) => <button type="button" key={option} className={mode === option ? 'active' : ''}
-            aria-pressed={mode === option} onClick={() => { if (mode !== option) { setMode(option); setQuery('') } }}>{option}</button>)}
-        </div>
-        <label className="search search-field"><Icon name="scan"/>
-          <input ref={pickerSearch} aria-label="Search catalog" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={'Search ' + mode.toLowerCase() + 's'}/>
-        </label>
-      </div>
-      <div className="catalog-picker-grid">
-        {visibleChoices.map((choice) => <button className={`catalog-choice ${choice.mode === 'Resonator' ? 'character-choice' : 'weapon-choice'} rarity-${choice.rarity}`} type="button" key={choice.key} onClick={() => add(choice)}>
-          <img src={choice.icon} alt="" loading="lazy" decoding="async"/>
-          <span><strong>{choice.name}</strong><small>{choice.subtitle}</small><b>{'★'.repeat(choice.rarity)}</b></span>
-        </button>)}
-        {!visibleChoices.length && <p className="resource-note">No matches.</p>}
-      </div>
-    </dialog>
-    {editing && <UpgradeEditor key={editing.entry.id} {...editing} onApply={apply} onClose={() => setEditing(null)}/>}
+    {picker === 'Resonator' && <CharacterCatalogPicker entries={characters.map(({ item }) => item)} eyebrow="Add to ascension plan"
+      onSelect={(id) => { const choice = characters.find(({ item }) => item.id === id); if (choice) add(choice) }} onClose={() => setPicker(null)}/>}
+    {picker === 'Weapon' && <WeaponCatalogPicker entries={weaponChoices.map(({ item }) => item)} eyebrow="Add to ascension plan"
+      onSelect={(id) => { const choice = choicesByKey.get('weapon:' + id); if (choice) add(choice) }} onClose={() => setPicker(null)}/>}
+    {editing && <UpgradeEditor key={editing.entry.id} choice={editing.choice} entry={editing.entry} onClose={() => setEditing(null)}
+      onApply={async (entry) => {
+        if (editing.isNew) await db.ascensionPlans.add(entry)
+        else if (!(await db.ascensionPlans.update(entry.id, { current: entry.current, target: entry.target }))) throw new Error('Plan was removed')
+      }}/>}
   </div>
 }

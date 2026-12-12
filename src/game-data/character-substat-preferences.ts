@@ -41,6 +41,8 @@ export const characterSubstatPreferences: Record<string, CharacterSubstatPrefere
   Jianxin: { weights: { critRate: 4, critDamage: 4, atkPercent: 2, energyRegen: 2, liberationDamage: 3, atk: 1 } },
   Jinhsi: { weights: { critRate: 4, critDamage: 2.5, atkPercent: 2, skillDamage: 1.5, liberationDamage: 0.5, atk: 1 } },
   Jiyan: { weights: { energyRegen: 2, critRate: 4, critDamage: 4, atkPercent: 2, heavyDamage: 3, atk: 1 } },
+  // Lily's healing and finishers scale with HP, and the finishers gain Crit from Energy Regen.
+  Lily: { weights: { hpPercent: 4, hp: 2, heavyDamage: 2, critDamage: 1.5, atkPercent: 1, critRate: 0.5 } },
   Lingyang: { weights: {} },
   Lucilla: { weights: { critRate: 3.5, critDamage: 4, atkPercent: 2, basicDamage: 1.5, skillDamage: 0.5, atk: 1 } },
   Lucy: { weights: { critRate: 4, critDamage: 3.5, atkPercent: 1.5, heavyDamage: 1.5, atk: 1 } },

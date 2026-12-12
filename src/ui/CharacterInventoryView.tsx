@@ -1,11 +1,11 @@
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
 import { characterCatalog, echoCatalog, weaponCatalog, type CharacterCatalogEntry } from '../game-data'
 import { generatedSonataIconSources } from '../game-data/sonatas.generated'
 import { db } from '../storage/database'
 import { createOwnedCharacterWithDefaultWeapon } from '../storage/loadouts'
 import type { AppSettings, Build, Echo, EquippedLoadout, OwnedCharacter, OwnedWeapon, Team, TheorycraftBuild } from '../domain/types'
 import { ElementFilterIcon, FilterChips, Icon, PageHeader, Panel } from './components'
+import { CharacterCatalogPicker } from './InventoryCatalogPickers'
 import { CharacterShowcase } from './CharacterShowcase'
 import { confirmDiscardChanges, useAnyUnsavedChanges } from './useUnsavedChanges'
 import { weaponTypeIconSource } from './weapon-type-icons'
@@ -28,10 +28,6 @@ const skillsFor = (character: OwnedCharacter) => character.skillLevels?.length =
 
 function Stars({ rarity }: { rarity: number }) {
   return <span className={rarity === 4 ? 'rarity-stars four-star' : 'rarity-stars'}>{'★'.repeat(rarity)}</span>
-}
-
-export function Picker({ title, query, setQuery, filters, children, onClose }: { title: string; query: string; setQuery: (value: string) => void; filters?: ReactNode; children: ReactNode; onClose: () => void }) {
-  return createPortal(<div className="catalog-picker-backdrop character-catalog-picker-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}><section className="catalog-picker character-catalog-picker" role="dialog" aria-modal="true" aria-label={title}><header><h2>{title}</h2><button type="button" className="close" aria-label="Close character picker" onClick={onClose}>×</button></header><div className="catalog-picker-tools"><label className="search search-field"><Icon name="scan"/><input data-search="" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by name..."/><kbd>Ctrl K</kbd></label>{filters}</div><div className="catalog-picker-grid">{children}</div></section></div>, document.body)
 }
 
 function LoadoutSquare({ label, image, topLeft, bottomRight, className = '' }: { label: string; image?: string; topLeft?: string; bottomRight?: ReactNode; className?: string }) {
@@ -61,10 +57,6 @@ export function CharacterInventory({ owned, weapons = [], echoes = [], builds = 
   const [weaponTypeFilter, setWeaponTypeFilter] = useState<string[]>(weaponTypes)
   const [rarities, setRarities] = useState<number[]>(characterRarities)
   const [pickerOpen, setPickerOpen] = useState(false)
-  const [pickerQuery, setPickerQuery] = useState('')
-  const [pickerElements, setPickerElements] = useState<string[]>(characterElements)
-  const [pickerWeaponTypes, setPickerWeaponTypes] = useState<string[]>(weaponTypes)
-  const [pickerRarities, setPickerRarities] = useState<number[]>(characterRarities)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const anyUnsavedChanges = useAnyUnsavedChanges()
   const deferred = useDeferredValue(query.toLowerCase())
@@ -106,14 +98,8 @@ export function CharacterInventory({ owned, weapons = [], echoes = [], builds = 
       const catalog = displayCatalog(item.catalogId, roverGender)
       return catalog ? [catalog.name] : []
     }))
-    const normalizedQuery = pickerQuery.toLowerCase()
-    return characterCatalog.filter((entry) => isSelectedGenderVariant(entry, roverGender)
-      && !ownedNames.has(entry.name)
-      && pickerElements.includes(entry.element)
-      && pickerWeaponTypes.includes(entry.weaponType)
-      && pickerRarities.includes(entry.rarity)
-      && `${entry.name} ${entry.element} ${entry.weaponType}`.toLowerCase().includes(normalizedQuery))
-  }, [owned, pickerElements, pickerQuery, pickerRarities, pickerWeaponTypes, roverGender])
+    return characterCatalog.filter((entry) => isSelectedGenderVariant(entry, roverGender) && !ownedNames.has(entry.name))
+  }, [owned, roverGender])
   const add = async (catalogId: string) => {
     await createOwnedCharacterWithDefaultWeapon(catalogId)
     setPickerOpen(false)
@@ -135,6 +121,6 @@ export function CharacterInventory({ owned, weapons = [], echoes = [], builds = 
         <div className="candy-loadout"><LoadoutSquare className={weaponEntry ? `rarity-${weaponEntry.rarity}` : ''} label={weaponEntry?.name || 'Weapon'} image={weaponEntry?.iconSourceUrl} topLeft={weapon ? `${weapon.level}/90` : undefined} bottomRight={weapon ? `R${weapon.rank}` : undefined}/>{Array.from({ length: 5 }, (_, index) => { const echo = equipped[index]; const sonataIcon = echo ? generatedSonataIconSources[echo.sonata] : undefined; return <LoadoutSquare key={index} label={echo?.name || `Echo ${index + 1}`} image={echo ? echoCatalog.find((entry) => entry.name === echo.name)?.iconSourceUrl : undefined} topLeft={echo ? `+${echo.level}` : undefined} bottomRight={sonataIcon ? <img className="loadout-sonata-icon" src={sonataIcon} alt={echo?.sonata || ''}/> : undefined}/> })}</div>
       </article>
     })}</div>
-    {pickerOpen && <Picker title="Choose a character" query={pickerQuery} setQuery={setPickerQuery} filters={<div className="catalog-picker-filters"><FilterChips label="Element" values={characterElements} selected={pickerElements} onChange={setPickerElements} renderValue={(value) => <ElementFilterIcon element={value}/>}/><FilterChips label="Weapon type" values={weaponTypes} selected={pickerWeaponTypes} onChange={setPickerWeaponTypes} renderValue={(value) => <img className="weapon-type-filter-icon" src={weaponTypeIconSource(value)} alt={value} title={value}/>}/><FilterChips label="Rarity" values={characterRarities} selected={pickerRarities} onChange={setPickerRarities} renderValue={(value) => `${value} ★`}/></div>} onClose={() => setPickerOpen(false)}>{available.map((entry) => <button className={`catalog-choice character-choice rarity-${entry.rarity}`} key={entry.id} onClick={() => void add(entry.id)}><img src={entry.iconSourceUrl} alt=""/><span><strong>{entry.name}</strong><small>{entry.element} · {entry.weaponType}</small><Stars rarity={entry.rarity}/></span></button>)}</Picker>}
+    {pickerOpen && <CharacterCatalogPicker entries={available} onSelect={(id) => void add(id)} onClose={() => setPickerOpen(false)}/>}
   </>
 }

@@ -25,6 +25,7 @@ export function LiveTutorial({ id, counts, firstVisit, onClose }: { id: GuideId;
     return 0
   })
   const [target, setTarget] = useState<DOMRect | null>(null)
+  const [dialogHost, setDialogHost] = useState<HTMLElement | null>(null)
   const [blocked, setBlocked] = useState(false)
   const [actedStep, setActedStep] = useState(-1)
   const [readyStep, setReadyStep] = useState(-1)
@@ -37,6 +38,9 @@ export function LiveTutorial({ id, counts, firstVisit, onClose }: { id: GuideId;
     let frame = 0
     const update = () => {
       const modal = [...document.querySelectorAll<HTMLElement>(dialogSelector)].filter(visible).at(-1)
+      // Native dialogs hide page-level overlays, so the planner guide follows its dialogs.
+      const host = id === 'ascension-planner' ? modal?.querySelector<HTMLElement>('[data-live-tutorial-host]') ?? null : null
+      setDialogHost(host)
       const inFront = (candidate: HTMLElement) => visible(candidate) && !candidate.matches(':disabled') && (!modal || modal.contains(candidate)) && candidate.getBoundingClientRect().height < window.innerHeight * .8
       const actions = step.action ? [...document.querySelectorAll<HTMLElement>(step.action)] : []
       const action = actions.find(inFront)
@@ -48,7 +52,7 @@ export function LiveTutorial({ id, counts, firstVisit, onClose }: { id: GuideId;
       const element = destination ?? modal?.querySelector<HTMLElement>('button.close, button[aria-label^="Close"]') ?? modal
       if (element) {
         const bounds = element.getBoundingClientRect()
-        if (!waitingForDialog && (bounds.bottom < 50 || bounds.top > window.innerHeight - 90)) element.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        if (!waitingForDialog && !host && (bounds.bottom < 50 || bounds.top > window.innerHeight - 90)) element.scrollIntoView({ block: 'center', behavior: 'smooth' })
         setTarget((current) => current?.x === bounds.x && current?.y === bounds.y && current.width === bounds.width && current.height === bounds.height ? current : bounds)
       } else setTarget(null)
       setBlocked(waitingForDialog)
@@ -63,7 +67,7 @@ export function LiveTutorial({ id, counts, firstVisit, onClose }: { id: GuideId;
     window.addEventListener('resize', schedule)
     window.addEventListener('scroll', schedule, true)
     return () => { observer.disconnect(); cancelAnimationFrame(frame); window.removeEventListener('resize', schedule); window.removeEventListener('scroll', schedule, true) }
-  }, [step])
+  }, [id, step])
 
   useEffect(() => {
     if (!step) return
@@ -130,15 +134,15 @@ export function LiveTutorial({ id, counts, firstVisit, onClose }: { id: GuideId;
     else setIndex(index + 1)
   }
 
-  return createPortal(<div className="tutorial-layer">
-    {spotlight && <div className="tutorial-spotlight" data-step={index + 1} aria-hidden="true" style={spotlight}/>}
+  return createPortal(<div className={`tutorial-layer${dialogHost ? ' tutorial-layer-in-dialog' : ''}`}>
+    {!dialogHost && spotlight && <div className="tutorial-spotlight" data-step={index + 1} aria-hidden="true" style={spotlight}/>}
     <aside className={`tutorial-panel${target && target.left > window.innerWidth / 2 ? ' tutorial-panel-left' : ''}${panelAtTop ? ' tutorial-panel-top' : ''}`} role="region" aria-label={`${guide.title} live tutorial`}>
       <header><span className="eyebrow">{firstVisit ? 'First visit' : 'Welcome back'} · {index + 1}/{steps.length}</span><button type="button" aria-label="Close tutorial" onClick={() => onClose(false)}>×</button></header>
       <h2 aria-live="polite">{step.title}</h2><p>{step.body}</p>
-      <small role="status">{ready ? 'Done. Moving to the next step…' : blocked ? 'Close the highlighted dialog to reveal the next control.' : target ? 'Use the highlighted control. The guide moves on when your action is checked.' : 'Open the needed item or workspace. The highlight will follow the next control.'}</small>
-      {!target && <a className="tutorial-example" href={`${import.meta.env.BASE_URL}guides/screenshots/${step.image}`} target="_blank" rel="noreferrer">View this step in a screenshot</a>}
+      <small role="status">{ready ? 'Done. Moving to the next step…' : dialogHost ? 'The guide continues when this step is complete.' : blocked ? 'Close the highlighted dialog to reveal the next control.' : target ? 'Use the highlighted control. The guide moves on when your action is checked.' : 'Open the needed item or workspace. The highlight will follow the next control.'}</small>
+      {!target && step.image && <a className="tutorial-example" href={`${import.meta.env.BASE_URL}guides/screenshots/${step.image}`} target="_blank" rel="noreferrer">View this step in a screenshot</a>}
       <div className="tutorial-progress" aria-hidden="true">{steps.map((entry, position) => <i className={position < index || completed.has(position) ? 'active' : ''} key={entry.title}/>)}</div>
       <footer><button type="button" className="secondary" disabled={index === 0} onClick={() => setIndex(index - 1)}>Back</button><button type="button" className="secondary" onClick={() => onClose(false)}>Exit tutorial</button><button type="button" className="primary" disabled={!ready} onClick={advance}>{index === steps.length - 1 ? 'Finish' : 'Next'}</button></footer>
     </aside>
-  </div>, document.body)
+  </div>, dialogHost ?? document.body)
 }

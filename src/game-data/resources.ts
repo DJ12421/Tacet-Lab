@@ -11,7 +11,6 @@ export interface CharacterResources {
 export const characterResources = resourceData.characters as unknown as Partial<Record<string, CharacterResources>>
 export const weaponResources = resourceData.weapons as unknown as Partial<Record<string, LevelCosts>>
 export const resourceItems: Partial<Record<number, { name: string; iconSourceUrl: string; source: string }>> = resourceData.items
-export const resourceDataVersion = resourceData.version
 
 // EXP to each next level. The 3★, 2★ and 1★ curves scale the 4★ values.
 // https://wutheringwaves.fandom.com/wiki/Weapon/Leveling

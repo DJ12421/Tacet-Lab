@@ -6,6 +6,11 @@
   display: none;
 }
 
+.sidebar-nav-icon {
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+}
+
 @media (min-width:651px) {
   .app-shell {
     grid-template-columns: 58px minmax(0,1fr);
@@ -144,16 +149,6 @@
     height: 24px;
     flex: none;
   }
-  .sidebar-nav-icon {
-    object-fit: contain;
-    opacity: .62;
-    filter: grayscale(1);
-    transition: opacity .18s ease,filter .18s ease,transform .18s ease;
-  }
-  .sidebar nav button:hover .sidebar-nav-icon,.sidebar nav button.active .sidebar-nav-icon {
-    opacity: 1;
-    filter: none;
-  }
   .sidebar nav button>.icon,.sidebar .side-bottom>button>.icon {
     stroke-width: 1.9;
   }
@@ -248,16 +243,6 @@
   .sidebar .mobile-nav :is(.icon,.sidebar-nav-icon) {
     width: 23px;
     height: 23px;
-  }
-
-  .sidebar .mobile-nav .sidebar-nav-icon {
-    opacity: .72;
-    filter: grayscale(1);
-  }
-
-  .sidebar .mobile-nav button.active .sidebar-nav-icon {
-    opacity: 1;
-    filter: none;
   }
 
   .mobile-more-sheet[open] {

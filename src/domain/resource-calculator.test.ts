@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ascensionMaterials, materialTotals, progressionPoints, requiredExperience, summarizeResourcePlan, toggleUpgradeNode, upgradeMaterials, type LevelCosts } from './resource-calculator'
+import { ascensionMaterials, materialTotals, progressionPoints, requiredExperience, summarizeMaterialProgress, toggleUpgradeNode, upgradeMaterials, type LevelCosts } from './resource-calculator'
 
 describe('resource calculator', () => {
   it('starts at level one and lists ten-level milestones with separate ascended options', () => {
@@ -28,14 +28,12 @@ describe('resource calculator', () => {
     expect(requiredExperience([400, 500, 600], { from: 1, to: 3 })).toBe(1100)
   })
 
-  it('pools shared materials across cards and keeps EXP by upgrade type', () => {
-    const summary = summarizeResourcePlan([
-      { kind: 'Resonator', experience: 12000, costs: [[2, 4200], [100, 3]] },
-      { kind: 'Weapon', experience: 9500, costs: [[2, 3800], [100, 4]] },
-      { kind: 'Resonator', experience: 8000, costs: [[2, 2800]] }
-    ])
-
-    expect(summary.materials).toEqual(new Map([[2, 10800], [100, 7]]))
-    expect(summary.experience).toEqual(new Map([['Resonator', 20000], ['Weapon', 9500]]))
+  it('combines progress across cards and caps each contribution at that card’s requirement', () => {
+    const collected = { requirements: new Map([[2, 4200], [100, 3]]), collectedMaterials: { 2: 5000, 100: 3 } }
+    const remaining = { requirements: new Map([[2, 3800], [100, 4]]) }
+    expect(summarizeMaterialProgress([collected, remaining])).toEqual(new Map([
+      [2, { quantity: 8000, collected: 4200 }], [100, { quantity: 7, collected: 3 }]
+    ]))
+    expect(summarizeMaterialProgress([collected]).get(100)).toEqual({ quantity: 3, collected: 3 })
   })
 })

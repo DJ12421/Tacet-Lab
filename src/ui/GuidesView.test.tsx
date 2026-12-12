@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { GuidesView } from './GuidesView'
 import { LiveTutorial } from './LiveTutorial'
@@ -37,6 +37,44 @@ describe('guides', () => {
     expect(screen.getAllByRole('img', { name: /^Tacet Lab example for/ })).toHaveLength(5)
     fireEvent.click(screen.getAllByRole('button', { name: 'Start live tutorial' })[0])
     expect(onStart).toHaveBeenCalledWith('scanner')
+  })
+
+  it('opens the Ascension Planner guide and starts its tutorial', () => {
+    const onStart = vi.fn()
+    render(<GuidesView document="ascension-planner" counts={empty} isFirstVisit={() => true} onSelect={vi.fn()} onStart={onStart}/>)
+    expect(screen.getByRole('heading', { name: 'Ascension Planner' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Mark a material as collected' })).toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: /^Tacet Lab example for/ })).toHaveLength(1)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Start live tutorial' })[0])
+    expect(onStart).toHaveBeenCalledWith('ascension-planner')
+  })
+
+  it('keeps the Ascension Planner tutorial inside the picker and native editor', async () => {
+    vi.useFakeTimers()
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ x: 10, y: 60, left: 10, top: 60, right: 110, bottom: 90, width: 100, height: 30 } as DOMRect)
+    const rects = vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue({ length: 1 } as DOMRectList)
+    try {
+      const onClose = vi.fn()
+      const view = (editing: boolean) => <>
+        {editing
+          ? <dialog open className="resource-editor" data-setup="current"><div data-live-tutorial-host=""/></dialog>
+          : <section role="dialog" aria-modal="true" className="character-catalog-picker">
+            <div data-live-tutorial-host=""/>
+            <div className="catalog-picker-grid"><button className="catalog-choice">Choose character</button></div>
+          </section>}
+        <LiveTutorial id="ascension-planner" counts={empty} firstVisit onClose={onClose}/>
+      </>
+      const { rerender } = render(view(false))
+      act(() => vi.advanceTimersByTime(700))
+      expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'Choose a catalog entry' })).toBeInTheDocument()
+      await act(async () => { rerender(view(true)) })
+      act(() => vi.advanceTimersByTime(700))
+      expect(within(screen.getByRole('dialog')).getByRole('heading', { name: 'Set your current setup' })).toBeInTheDocument()
+    } finally {
+      bounds.mockRestore()
+      rects.mockRestore()
+      vi.useRealTimers()
+    }
   })
 
   it('does not advance before the real action', () => {

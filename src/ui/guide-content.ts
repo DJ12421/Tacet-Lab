@@ -1,12 +1,12 @@
 import type { AppView } from '../domain/types'
 
-export type GuideId = Exclude<AppView, 'guides' | 'legal' | 'partnerships' | 'resource-calculator'> | 'optimizer' | 'theorizer' | 'rotation' | 'overview' | 'forte' | 'backup'
+export type GuideId = Exclude<AppView, 'guides' | 'legal' | 'partnerships'> | 'optimizer' | 'theorizer' | 'rotation' | 'overview' | 'forte' | 'backup'
 export type GuideCounts = { echoes: number; weapons: number; characters: number; teams: number }
 export interface GuideStep {
   title: string
   body: string
   target: string
-  image: string
+  image?: string
   action?: string
   event?: 'input' | 'change'
   complete?: string
@@ -74,6 +74,17 @@ export const guides: readonly Guide[] = [
       { title: 'Choose a capture method', body: 'Use Scan game window on supported desktop browsers, or import images/video. Manual entry works when capture is unavailable. Screen sharing requires your browser approval.', target: '.scanner-start-actions', action: '.scanner-start-actions button, .scanner-start-actions input', image: 'scanner-methods.jpg' },
       { title: 'Review before saving', body: 'After capture, open a scanned card. Correct uncertain fields and inspect duplicates before approving a candidate. Nothing enters your collection automatically.', target: '.scanned-echo-grid', action: '.scanned-echo-grid .echo-card, .scanned-echo-grid .scan-error-card, .scanned-echo-grid .scanned-loadout-card', complete: '.scan-review-popout', image: 'scanner-ready.jpg' },
       { title: 'Save the reviewed Echo', body: 'Resolve the highlighted name and Sonata if needed, then approve the candidate. The collection count must increase before this tutorial is complete.', target: '.scan-review-popout button[aria-label^="Name Unknown Echo"], .scan-review-popout .sonata-picker-trigger, .scan-review-popout, .scanned-echo-actions', action: '.scan-review-popout .review-actions .primary, .scanned-echo-actions .primary', count: 'echoes', image: 'scanner-ready.jpg' }
+    ]
+  },
+  {
+    id: 'ascension-planner', title: 'Ascension Planner', summary: 'Plan character and weapon upgrades and track the materials you’ve collected.', outcome: 'Save an upgrade plan and mark a required material as collected.',
+    steps: [
+      { title: 'Add a character or weapon', body: 'Choose Add character or Add weapon in Upgrade plan. Use the picker’s search and filters to find what you want to upgrade.', target: '.resource-plan-actions', action: '.resource-plan-actions button', complete: '.character-catalog-picker, .weapon-catalog-picker', image: 'characters-picker.jpg' },
+      { title: 'Choose a catalog entry', body: 'Select the character or weapon you want to plan. If you close the picker, use Add character or Add weapon to open it again.', target: '.catalog-picker-grid', action: '.catalog-picker-grid .catalog-choice', complete: '.resource-editor[open]' },
+      { title: 'Set your current setup', body: 'Set the current level and any Forte levels or nodes you’ve already unlocked. At a level cap, choose the ascended option if you’ve already completed that ascension. Then choose Set target.', target: '.resource-editor[data-setup="current"] .resource-level-field', action: '.resource-editor[data-setup="current"] .resource-editor-actions .primary', complete: '.resource-editor[open][data-setup="target"]' },
+      { title: 'Set your target and save', body: 'Choose your target level and the Forte upgrades you want. Choose the ascended option at a level cap to include that ascension. Select Apply plan to save and see the materials you need.', target: '.resource-editor[data-setup="target"] .resource-level-field', action: '.resource-editor[data-setup="target"] .resource-editor-actions .primary', increase: '.resource-card-grid > .resource-card' },
+      { title: 'View materials for one plan', body: 'Select a plan card to filter Total materials to that entry. Show all plans restores the combined list. Use the pencil button on a card to change its upgrade settings.', target: '.resource-card-grid', action: '.resource-card-grid .archive-entry-card', complete: '.resource-card-grid .archive-entry-card[aria-pressed="true"]' },
+      { title: 'Mark a material as collected', body: 'Select an uncollected material tile to mark it collected. Select it again to undo. With a card selected, only that plan’s share is marked. Each tile shows collected versus required, and completed tiles are dimmed.', target: '.resource-totals', action: '.resource-material-card[aria-pressed="false"], .resource-material-card[aria-pressed="mixed"]', increase: '.resource-material-card[aria-pressed="true"]' }
     ]
   },
   {

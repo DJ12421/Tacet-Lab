@@ -2,6 +2,19 @@ export type MaterialCost = readonly [id: number, quantity: number]
 export type LevelCosts = Partial<Record<number, readonly MaterialCost[]>>
 export type LevelRange = { from: number; to: number }
 export type ProgressPoint = { level: number; ascended?: boolean }
+export type AscensionSetup = {
+  point: ProgressPoint
+  skillLevels: Partial<Record<string, number>>
+  unlockedUpgrades: string[]
+}
+export type AscensionPlan = {
+  id: string
+  createdAt: number
+  choiceKey: string
+  current: AscensionSetup
+  target: AscensionSetup
+  collectedMaterials?: Partial<Record<number, number>>
+}
 
 export const shellCreditId = 2
 
@@ -62,14 +75,20 @@ export function materialTotals(costs: readonly MaterialCost[]) {
   return totals
 }
 
-export function summarizeResourcePlan<Kind extends string>(entries: readonly {
-  kind: Kind
-  experience: number
-  costs: readonly MaterialCost[]
+export type MaterialProgress = { quantity: number; collected: number }
+
+export function summarizeMaterialProgress(entries: readonly {
+  requirements: ReadonlyMap<number, number>
+  collectedMaterials?: AscensionPlan['collectedMaterials']
 }[]) {
-  const experience = new Map<Kind, number>()
+  const totals = new Map<number, MaterialProgress>()
   for (const entry of entries) {
-    if (entry.experience > 0) experience.set(entry.kind, (experience.get(entry.kind) ?? 0) + entry.experience)
+    for (const [id, quantity] of entry.requirements) {
+      const total = totals.get(id) ?? { quantity: 0, collected: 0 }
+      total.quantity += quantity
+      total.collected += Math.min(quantity, entry.collectedMaterials?.[id] ?? 0)
+      totals.set(id, total)
+    }
   }
-  return { materials: materialTotals(entries.flatMap((entry) => entry.costs)), experience }
+  return totals
 }
