@@ -256,7 +256,7 @@ input[type="checkbox"]:active,input[type="radio"]:active {
   transform: scale(.82);
 }
 
-input[type="range"]:hover {
+input[type="range"]:hover:not(.echo-range input) {
   filter: drop-shadow(0 0 5px rgba(var(--gold-rgb),.45));
 }
 
@@ -268,12 +268,12 @@ input[type="range"]:hover {
   transition-timing-function: var(--motion-emphasized);
 }
 
-:where(.panel,.tw-panel):hover {
+:where(.panel,.tw-panel):where(:not(.scan-review-popout,.scan-review-scroll > .review-card,.weapon-catalog-picker,.resource-totals,.resource-empty,.echo-edit-modal,.echo-editor-previews > div)):hover {
   border-color: color-mix(in srgb,var(--mint) 24%,var(--line));
   box-shadow: 0 22px 70px rgba(0,0,0,.26),inset 0 1px rgba(255,255,255,.025);
 }
 
-:where(.echo-card,.owned-card.clickable,.catalog-card,.scanned-loadout-card,.tw-gallery-card):hover {
+:where(.echo-card,.owned-card.clickable,.catalog-card,.scanned-loadout-card,.tw-gallery-card):where(:not(.echo-editor-previews .echo-card,.cs-echo-picker .echo-card)):hover {
   transform: translateY(-4px);
   box-shadow: 0 20px 42px rgba(0,0,0,.38),inset 0 1px rgba(255,255,255,.045);
 }
@@ -282,7 +282,7 @@ input[type="range"]:hover {
   transition: transform .48s var(--motion-emphasized),filter var(--motion-base),opacity var(--motion-base);
 }
 
-:where(.catalog-card,.owned-card.clickable,.echo-card,.scanned-loadout-card,.tw-gallery-card):hover img {
+:where(.catalog-card,.owned-card.clickable,.echo-card,.scanned-loadout-card,.tw-gallery-card):where(:not(.echo-editor-previews .echo-card,.cs-echo-picker .echo-card)):hover img {
   transform: scale(1.045);
   filter: saturate(1.08) contrast(1.03) drop-shadow(0 8px 12px rgba(0,0,0,.3));
 }
@@ -303,7 +303,7 @@ input[type="range"]:hover {
   transition: transform var(--motion-base) var(--motion-emphasized),box-shadow var(--motion-base);
 }
 
-.echo-card:hover .cost-orb,.catalog-card:hover .cost,.catalog-card:hover .element-icon {
+.echo-card:where(:not(.cs-echo-picker .echo-card)):hover .cost-orb,.catalog-card:hover .cost,.catalog-card:hover .element-icon {
   transform: rotate(8deg) scale(1.1);
   box-shadow: 0 0 16px currentColor;
 }
@@ -383,11 +383,11 @@ input[type="range"]:hover {
   animation: tl-menu-in .22s var(--motion-emphasized) both;
 }
 
-.modal-backdrop,.tw-trace-backdrop,.catalog-picker-backdrop,.character-detail-backdrop,.weapon-detail-backdrop,.scan-review-backdrop {
+.modal-backdrop:not(.echo-editor-backdrop),.tw-trace-backdrop,.catalog-picker-backdrop,.character-detail-backdrop,.weapon-detail-backdrop,.scan-review-backdrop {
   animation: tl-backdrop-in .22s ease-out both;
 }
 
-.modal-backdrop>.panel,.tw-trace,.catalog-picker,.character-detail,.weapon-detail,.scan-review-modal {
+.modal-backdrop>.panel:not(.echo-edit-modal),.tw-trace,.catalog-picker,.character-detail,.weapon-detail,.scan-review-modal {
   animation: tl-modal-in .38s var(--motion-emphasized) both;
 }
 

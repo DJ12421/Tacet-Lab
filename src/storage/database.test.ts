@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OptimizerRun, TheorycraftBuild } from '../domain/types'
 import { characterCatalog, weaponCatalog } from '../game-data'
-import { accountBackupError, db, ensureSeedData, exportAccount, importAccount, prepareAccountBackup, previewAccountImport, repairEchoAssignmentConsistency, requestPersistentStorage, setOwnedWeaponOwner, validateAccount } from './database'
+import { accountBackupError, addAscensionPlan, db, ensureSeedData, exportAccount, importAccount, prepareAccountBackup, previewAccountImport, repairEchoAssignmentConsistency, requestPersistentStorage, setOwnedWeaponOwner, validateAccount } from './database'
 import { createOwnedCharacterWithDefaultWeapon, ensureAllEquippedLoadouts, setEquippedEchoIds } from './loadouts'
 import { defaultOptimizerProfile } from './optimizer-profiles'
 
@@ -25,6 +25,20 @@ describe('local account persistence', () => {
     db.close()
     await db.open()
     expect(await db.ascensionPlans.get(plan.id)).toEqual(plan)
+  })
+
+  it('rejects concurrent duplicate character plans but allows multiple copies of a weapon', async () => {
+    const setup = { point: { level: 1 }, skillLevels: {}, unlockedUpgrades: [] }
+    const character = { createdAt: 1, choiceKey: 'resonator:Rover: Spectro', current: setup, target: setup }
+    const results = await Promise.all([
+      addAscensionPlan({ ...character, id: 'first' }),
+      addAscensionPlan({ ...character, id: 'second' })
+    ])
+    expect(results.filter(Boolean)).toHaveLength(1)
+
+    const weapon = { ...character, choiceKey: 'weapon:21010015' }
+    expect(await addAscensionPlan({ ...weapon, id: 'weapon-first' })).toBe(true)
+    expect(await addAscensionPlan({ ...weapon, id: 'weapon-second' })).toBe(true)
   })
 
   it('creates settings without seeding fabricated builds or teams', async () => {

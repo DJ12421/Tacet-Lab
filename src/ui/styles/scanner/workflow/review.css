@@ -596,7 +596,7 @@
   letter-spacing: .07em;
 }
 
-.scan-review-popout .review-fields input,.scan-review-popout .review-fields select {
+.scan-review-popout .review-fields input:not([type=range]),.scan-review-popout .review-fields select {
   min-height: 50px;
   padding-inline: 14px;
   font-size: var(--font-size-body);
@@ -633,10 +633,6 @@
 
 .scan-review-popout .echo-state-review small,.scan-review-popout .notice {
   font-size: var(--font-size-small);
-}
-
-.scan-review-popout .echo-roll-slider i {
-  font-size: var(--font-size-caption);
 }
 
 .review-card {

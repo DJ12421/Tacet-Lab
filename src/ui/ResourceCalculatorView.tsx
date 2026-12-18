@@ -5,7 +5,7 @@ import {
   type AscensionPlan, type AscensionSetup, type LevelCosts, type MaterialProgress, type ProgressPoint
 } from '../domain/resource-calculator'
 import { createLocalId } from '../domain/id'
-import { db } from '../storage/database'
+import { addAscensionPlan, db } from '../storage/database'
 import { generatedCharacterSummaries } from '../game-data/character-summaries.generated'
 import type { GeneratedCharacterSummary, GeneratedWeaponSummary } from '../game-data/catalog-types.generated'
 import { characterResources, resourceItems, weaponLevelExp, weaponResources, type CharacterResources } from '../game-data/resources'
@@ -138,7 +138,7 @@ function ResourceTotals({ materials, entryCount, filteredName, clearFilter, togg
       { ...equivalent, name: equivalent.name + ' equivalent' }
     ]
   })
-  return <Panel className="resource-totals" id="resource-totals" aria-labelledby="resource-totals-heading">
+  return <Panel className="resource-totals" id="resource-totals" role="region" tabIndex={0} aria-labelledby="resource-totals-heading">
     <div className="resource-section-heading">
       <h2 id="resource-totals-heading">Total materials</h2>
       {filteredName ? <button type="button" className="secondary" onClick={clearFilter}>Show all plans</button>
@@ -146,6 +146,7 @@ function ResourceTotals({ materials, entryCount, filteredName, clearFilter, togg
     </div>
     {filteredName && <p className="resource-note">Showing materials for {filteredName}.</p>}
     {materials.size > 0 ? <>
+      <p className="resource-note">Check the in-game item details for material locations.</p>
       {[...sourceGroups].sort(([left], [right]) => left.localeCompare(right)).map(([source, rows]) => {
         // Catalog IDs keep each enemy drop and forgery family together in tier order.
         const sortByFamily = source === 'Enemy drops' || source === 'Forgery Challenges'
@@ -206,13 +207,13 @@ function ForteSetup({ character, value, minimum, onChange }: {
 function UpgradeEditor({ choice, entry, onApply, onClose }: {
   choice: PlanChoice
   entry: AscensionPlan
-  onApply: (entry: AscensionPlan) => Promise<unknown>
+  onApply: (entry: AscensionPlan) => Promise<boolean>
   onClose: () => void
 }) {
   const [step, setStep] = useState<'current' | 'target'>('current')
   const [draft, setDraft] = useState(entry)
   const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const editor = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const scrollArea = useRef<HTMLDivElement>(null)
@@ -247,12 +248,12 @@ function UpgradeEditor({ choice, entry, onApply, onClose }: {
 
   async function apply() {
     setSaving(true)
-    setSaveError(false)
+    setSaveError('')
     try {
-      await onApply(draft)
-      editor.current?.close()
+      if (await onApply(draft)) editor.current?.close()
+      else setSaveError('This character already has a plan.')
     } catch {
-      setSaveError(true)
+      setSaveError('Couldn’t save the plan. Try again.')
     } finally {
       setSaving(false)
     }
@@ -286,7 +287,7 @@ function UpgradeEditor({ choice, entry, onApply, onClose }: {
       {character && <ForteSetup character={character} value={setup} minimum={isTarget ? draft.current : undefined} onChange={update}/>}
     </div>
     <footer className="resource-editor-actions">
-      {saveError && <p className="resource-note" role="alert">Couldn’t save the plan. Try again.</p>}
+      {saveError && <p className="resource-note" role="alert">{saveError}</p>}
       {isTarget && <button type="button" className="secondary" disabled={saving} onClick={() => setStep('current')}>Back</button>}
       {isTarget ? <button type="button" className="primary" disabled={saving} onClick={() => void apply()}>{saving ? 'Saving…' : 'Apply plan'}</button>
         : <button type="button" className="primary" onClick={next}>Set target</button>}
@@ -336,12 +337,18 @@ export function ResourceCalculatorView({ roverGender }: { roverGender: 'male' | 
     return () => subscription.unsubscribe()
   }, [])
   const characters = resonatorChoices.filter(({ gender }) => !gender || gender === roverGender).map(({ choice }) => choice)
+  const savedChoiceKeys = new Set(entries?.map(({ choiceKey }) => choiceKey))
+  const availableCharacters = characters.filter(({ key }) => !savedChoiceKeys.has(key))
   const choicesByKey = new Map<string, PlanChoice>([...characters, ...weaponChoices].map((choice) => [choice.key, choice]))
   const cards = (entries ?? []).flatMap((entry) => {
     const choice = choicesByKey.get(entry.choiceKey)
     return choice ? [{ entry, choice, requirements: estimateEntry(choice, entry) }] : []
   })
   const filteredCard = cards.find(({ entry }) => entry.id === filterId)
+  const signatureCharacterIds = [
+    ...(filteredCard?.choice.mode === 'Resonator' ? [filteredCard.choice.item.id] : []),
+    ...cards.flatMap(({ choice }) => choice.mode === 'Resonator' ? [choice.item.id] : [])
+  ]
   const shownCards = filteredCard ? [filteredCard] : cards
   const materials = summarizeMaterialProgress(shownCards.map(({ entry, requirements }) => ({ requirements, collectedMaterials: entry.collectedMaterials })))
 
@@ -396,11 +403,11 @@ export function ResourceCalculatorView({ roverGender }: { roverGender: 'male' | 
     <PageHeader eyebrow="Upgrade planning" title="Ascension Planner"
       description="Plan Resonator and weapon upgrades and see the combined costs by source."/>
     <div className="resource-workspace">
-      <section className="resource-plan" aria-labelledby="resource-plan-heading">
+      <section className="resource-plan" tabIndex={0} aria-labelledby="resource-plan-heading">
         <header className="resource-section-heading">
           <h2 id="resource-plan-heading">Upgrade plan</h2>
           <div className="resource-plan-actions">
-            <button type="button" className="primary" aria-haspopup="dialog" onClick={() => setPicker('Resonator')}><Icon name="plus"/> Add character</button>
+            <button type="button" className="primary" aria-haspopup="dialog" disabled={!entries} onClick={() => setPicker('Resonator')}><Icon name="plus"/> Add character</button>
             <button type="button" className="secondary" aria-haspopup="dialog" onClick={() => setPicker('Weapon')}><Icon name="plus"/> Add weapon</button>
           </div>
         </header>
@@ -419,14 +426,15 @@ export function ResourceCalculatorView({ roverGender }: { roverGender: 'male' | 
         clearFilter={() => setFilterId(null)} toggleMaterial={(id) => void toggleMaterial(id)}/>
     </div>
 
-    {picker === 'Resonator' && <CharacterCatalogPicker entries={characters.map(({ item }) => item)} eyebrow="Add to ascension plan"
-      onSelect={(id) => { const choice = characters.find(({ item }) => item.id === id); if (choice) add(choice) }} onClose={() => setPicker(null)}/>}
-    {picker === 'Weapon' && <WeaponCatalogPicker entries={weaponChoices.map(({ item }) => item)} eyebrow="Add to ascension plan"
+    {picker === 'Resonator' && <CharacterCatalogPicker entries={availableCharacters.map(({ item }) => item)} eyebrow="Add to ascension plan"
+      onSelect={(id) => { const choice = availableCharacters.find(({ item }) => item.id === id); if (choice) add(choice) }} onClose={() => setPicker(null)}/>}
+    {picker === 'Weapon' && <WeaponCatalogPicker entries={weaponChoices.map(({ item }) => item)} signatureCharacterIds={signatureCharacterIds} eyebrow="Add to ascension plan"
       onSelect={(id) => { const choice = choicesByKey.get('weapon:' + id); if (choice) add(choice) }} onClose={() => setPicker(null)}/>}
     {editing && <UpgradeEditor key={editing.entry.id} choice={editing.choice} entry={editing.entry} onClose={() => setEditing(null)}
       onApply={async (entry) => {
-        if (editing.isNew) await db.ascensionPlans.add(entry)
-        else if (!(await db.ascensionPlans.update(entry.id, { current: entry.current, target: entry.target }))) throw new Error('Plan was removed')
+        if (editing.isNew) return addAscensionPlan(entry)
+        if (!(await db.ascensionPlans.update(entry.id, { current: entry.current, target: entry.target }))) throw new Error('Plan was removed')
+        return true
       }}/>}
   </div>
 }

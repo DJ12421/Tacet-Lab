@@ -18,6 +18,7 @@ export interface ScanControllerCallbacks {
   onProgress?: (progress: number, status: string) => void
   getEchoes?: () => Echo[]
   getPending?: () => DiagnosticScanCandidate[]
+  getRoverName?: () => string | undefined
 }
 
 export class ScanSessionController {
@@ -91,9 +92,10 @@ export class ScanSessionController {
     while (!this.cancelled && this.queue.length) {
       const item = this.queue.shift()!; this.updateQueueDepth()
       try {
+        const roverName = this.callbacks.getRoverName?.()
         const candidates = item.prepared.frame.layout === 'build-card'
-          ? await recognizeBuildCard(item.prepared.frame, item.prepared.profile, this.pool, this.preprocess, this.callbacks.onProgress)
-          : [await recognizeFrame(item.prepared.frame, item.prepared.profile, this.pool, this.preprocess, { onStage: this.callbacks.onProgress })]
+          ? await recognizeBuildCard(item.prepared.frame, item.prepared.profile, this.pool, this.preprocess, this.callbacks.onProgress, roverName)
+          : [await recognizeFrame(item.prepared.frame, item.prepared.profile, this.pool, this.preprocess, { onStage: this.callbacks.onProgress, roverName })]
         if (this.cancelled || candidates.some((candidate) => candidate.sessionId !== this.session.id)) { item.resolve(false); continue }
         for (const candidate of candidates) {
           const duplicateOf = findDuplicate(candidate, this.callbacks.getEchoes?.() ?? [], [...(this.callbacks.getPending?.() ?? []), ...candidates.filter((entry) => entry.id !== candidate.id)])
@@ -148,7 +150,7 @@ export class ScanSessionController {
     if (!prepared || this.cancelled) throw new Error('The source frame is no longer available in this session.')
     this.activeReruns += 1
     try {
-      const rescanned = await rerunRegion(prepared.frame, prepared.profile, candidate, regionId, this.pool, this.preprocess, this.callbacks.onProgress)
+      const rescanned = await rerunRegion(prepared.frame, prepared.profile, candidate, regionId, this.pool, this.preprocess, this.callbacks.onProgress, this.callbacks.getRoverName?.())
       this.markCorrected()
       return rescanned
     } finally {

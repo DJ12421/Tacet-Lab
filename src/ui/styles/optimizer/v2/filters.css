@@ -63,13 +63,15 @@
 }
 
 .optimizer-level-filter>div::before {
+  --level-low-stop: calc(7.5px + (100% - 15px) * var(--level-low));
+  --level-high-stop: calc(7.5px + (100% - 15px) * var(--level-high));
   content: '';
   position: absolute;
   top: 50%;
   width: 100%;
   height: 4px;
   border-radius: 4px;
-  background: linear-gradient(to right, var(--optimizer-line) var(--level-low), var(--tw-member-accent,var(--mint)) var(--level-low) var(--level-high), var(--optimizer-line) var(--level-high));
+  background: linear-gradient(to right, var(--optimizer-line) var(--level-low-stop), var(--tw-member-accent,var(--mint)) var(--level-low-stop) var(--level-high-stop), var(--optimizer-line) var(--level-high-stop));
   transform: translateY(-50%);
 }
 
@@ -102,8 +104,9 @@
 }
 
 .optimizer-level-filter input[type=range]::-moz-range-thumb {
-  width: 11px;
-  height: 11px;
+  box-sizing: border-box;
+  width: 15px;
+  height: 15px;
   border: 2px solid #091011;
   border-radius: 50%;
   background: var(--tw-member-accent,var(--mint));

@@ -833,6 +833,7 @@
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 
 .cs-echo-picker .echo-picker-list > .echo-pagination {

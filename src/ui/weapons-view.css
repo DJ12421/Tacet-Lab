@@ -725,7 +725,7 @@
   margin-top: 9px;
 }
 
-.wv-card-copy > :is(h2,small,.wv-card-level,.wv-card-stats) {
+.wv-card-copy > :is(h2,small,.wv-card-level,.wv-card-stats,.weapon-signature-chip) {
   margin-left: 28px;
 }
 

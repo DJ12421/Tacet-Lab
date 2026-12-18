@@ -250,7 +250,7 @@
   position: relative;
 }
 
-.review-fields input, .review-fields select, .optimizer-config input, .optimizer-config select, .team-config input, .settings-modal input, .settings-modal select {
+.review-fields input:not([type=range]), .review-fields select, .optimizer-config input, .optimizer-config select, .team-config input, .settings-modal input, .settings-modal select {
   width: 100%;
   border: 1px solid rgba(255,255,255,.1);
   background: #090c0d;

@@ -330,6 +330,11 @@
   border-radius: 0px;
 }
 
+:is(.filter-chips button, .echo-quick-filters button, .equipment-buff-filters button, button[data-filter-state]):enabled:hover {
+  outline: 2px solid var(--buff-accent, var(--tw-member-accent, var(--mint)));
+  outline-offset: -2px;
+}
+
 .inventory-sort {
   display: flex;
   justify-content: flex-end;
@@ -338,6 +343,20 @@
   margin: 0 0 13px;
   color: var(--muted);
   font-size: var(--font-size-caption);
+}
+
+.weapon-signature-chip {
+  display: inline-flex;
+  align-self: flex-start;
+  width: fit-content;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gold) 14%, transparent);
+  color: var(--gold);
+  font-size: var(--font-size-caption);
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .inventory-sort>span {

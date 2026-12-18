@@ -95,7 +95,7 @@ function feedbackTone(context: AudioContext, kind: 'new' | 'duplicate' | 'error'
   }
 }
 
-export function ScannerView({ echoes, refresh, onSessionRiskChange }: { echoes: Echo[]; refresh: () => Promise<void>; onSessionRiskChange?: (atRisk: boolean) => void }) {
+export function ScannerView({ echoes, refresh, onSessionRiskChange, roverName }: { echoes: Echo[]; refresh: () => Promise<void>; onSessionRiskChange?: (atRisk: boolean) => void; roverName?: string }) {
   const sidebarIconRoot = `${import.meta.env.BASE_URL}sidebar-icons/`
   const videoRef = useRef<HTMLVideoElement>(null), videoReplayRef = useRef<HTMLDivElement>(null), screenshotRef = useRef<HTMLInputElement>(null), videoFileRef = useRef<HTMLInputElement>(null)
   const streamRef = useRef<MediaStream | null>(null), controllerRef = useRef<ScanSessionController | null>(null), detector = useRef(new StableFrameDetector({ stableThreshold: .01, changedThreshold: .01 }))
@@ -107,6 +107,7 @@ export function ScannerView({ echoes, refresh, onSessionRiskChange }: { echoes: 
   const scansRef = useRef<HTMLElement>(null)
   const reviewRef = useRef<HTMLElement>(null)
   const videoSource = useRef(new LocalVideoSource()), candidatesRef = useRef<DiagnosticScanCandidate[]>([]), echoesRef = useRef(echoes)
+  const roverNameRef = useRef(roverName)
   const [streaming, setStreaming] = useState(false), [videoScanning, setVideoScanning] = useState(false), [imageScanning, setImageScanning] = useState(false)
   const [candidates, setCandidates] = useState<DiagnosticScanCandidate[]>([]), [session, setSession] = useState<ScanSession>()
   const [selectedScanTypes, setSelectedScanTypes] = useState<(typeof scanCardTypes)[number][]>([...scanCardTypes])
@@ -147,6 +148,7 @@ export function ScannerView({ echoes, refresh, onSessionRiskChange }: { echoes: 
     setActiveReviewId(undefined)
   }, [candidates.length, reviewOpen])
   useEffect(() => { echoesRef.current = echoes }, [echoes])
+  useEffect(() => { roverNameRef.current = roverName }, [roverName])
   useEffect(() => {
     if (!audioFeedback || feedbackAudioRef.current?.state === 'running') return
     const unlockAudio = () => {
@@ -219,7 +221,7 @@ export function ScannerView({ echoes, refresh, onSessionRiskChange }: { echoes: 
     const controller = new ScanSessionController(source, {
       onCandidate: acceptCandidate, onSession: setSession,
       onProgress: (value, nextStatus) => { setProgress(value); setStatus(nextStatus) },
-      getEchoes: () => echoesRef.current, getPending: () => candidatesRef.current
+      getEchoes: () => echoesRef.current, getPending: () => candidatesRef.current, getRoverName: () => roverNameRef.current
     }, workerPreference)
     controller.setBuildCardFormatPreference(buildCardFormatPreference)
     controllerRef.current = controller
@@ -419,7 +421,7 @@ export function ScannerView({ echoes, refresh, onSessionRiskChange }: { echoes: 
   const cancelVideo = () => { videoSource.current.cancel(); void controllerRef.current?.cancel(); setStatus('Video scan cancelled') }
 
   const addManual = async () => {
-    const candidate = await parseEchoText(manualText, '', 'manual') as DiagnosticScanCandidate
+    const candidate = await parseEchoText(manualText, '', 'manual', undefined, undefined, roverName) as DiagnosticScanCandidate
     setCandidates((current) => [...current, candidate])
     setActiveReviewId(candidate.id); setReviewSection('echo'); setReviewOpen(true)
   }

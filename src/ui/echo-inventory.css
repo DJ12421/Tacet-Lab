@@ -456,6 +456,10 @@
   margin-top: 2px;
 }
 
+.cs-echo-picker .echo-inventory-toolbar {
+  backdrop-filter: none;
+}
+
 .echo-inventory-view .echo-card {
   cursor: pointer;
 }
@@ -597,6 +601,11 @@
 
 .echo-inventory-view .card-actions .echo-delete-action {
   color: var(--danger);
+  background: transparent;
+}
+
+.echo-inventory-view .card-actions .echo-delete-action .icon {
+  stroke: currentColor;
 }
 
 .echo-inventory-view .card-actions .echo-lock-action.locked:hover {
@@ -608,8 +617,8 @@
   color: #c3cdca;
 }
 
-.echo-inventory-view .card-actions .echo-delete-action:hover {
-  color: #ffaaa4;
+.echo-inventory-view .card-actions .echo-delete-action:is(:hover, :focus-visible) {
+  color: color-mix(in srgb, var(--danger) 72%, white);
 }
 
 .echo-inventory-view .echo-empty-welcome,
@@ -618,6 +627,11 @@
 }
 
 /* The editor keeps the form primary while retaining side-by-side comparison. */
+.echo-editor-backdrop {
+  background: rgba(0, 0, 0, .86);
+  backdrop-filter: none;
+}
+
 .echo-edit-modal {
   width: min(1450px, 96vw);
   height: min(94dvh, 920px);
@@ -754,37 +768,6 @@
   box-shadow: 0 0 12px rgba(var(--gold-rgb),.4);
 }
 
-.echo-edit-modal .echo-roll-slider > div {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 2px;
-}
-
-.echo-edit-modal .echo-roll-slider > div button {
-  min-width: 0;
-  min-height: 32px;
-  padding: 3px 1px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: transparent;
-  color: #879590;
-  font-size: var(--font-size-small);
-  cursor: pointer;
-}
-
-.echo-edit-modal .echo-roll-slider > div button.active {
-  color: var(--gold);
-  font-weight: 800;
-}
-
-.echo-edit-modal .echo-roll-slider > div button:hover,
-.echo-edit-modal .echo-roll-slider > div button:focus-visible {
-  border-color: var(--gold);
-  background: rgba(var(--gold-rgb),.12);
-  box-shadow: 0 0 12px rgba(var(--gold-rgb),.45);
-  color: color-mix(in srgb, var(--gold) 45%, white);
-}
-
 .echo-edit-modal .echo-editor-previews {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -839,11 +822,11 @@
   position: static;
   z-index: 4;
   padding: 10px 16px;
-  background: rgba(7, 12, 13, .97);
-  backdrop-filter: blur(12px);
+  background: #070c0d;
+  backdrop-filter: none;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
   .echo-edit-modal .echo-editor-layout {
     grid-template-columns: 1fr;
   }
@@ -989,16 +972,6 @@
 
   .echo-edit-modal .echo-editor-identity {
     grid-template-columns: 1fr;
-  }
-
-  .echo-edit-modal .echo-level-editor>div {
-    grid-template-columns: repeat(3,minmax(0,1fr));
-    gap: 6px;
-  }
-
-  .echo-edit-modal .echo-level-editor button {
-    min-width: 0;
-    min-height: 44px;
   }
 
   .echo-editor-backdrop .echo-edit-modal .echo-stat-line,

@@ -213,6 +213,8 @@
 :root[data-theme='light'] .echo-card .echo-equipment { background: var(--surface); }
 :root[data-theme='light'] .echo-card footer :is(.echo-roll-info,.card-actions button:not(.locked):not(.echo-delete-action)) { color: var(--muted); }
 :root[data-theme='light'] .echo-card footer :is(.echo-roll-info,.card-actions button:not(.locked):not(.echo-delete-action)):hover { color: var(--theme-text); }
+:root[data-theme='light'] .echo-inventory-view .card-actions .echo-delete-action { color: #b42318; }
+:root[data-theme='light'] .echo-inventory-view .card-actions .echo-delete-action:is(:hover, :focus-visible) { color: #8a1810; }
 :root[data-theme='light'] .echo-card footer .grade-e { color: var(--theme-text)!important; }
 :root[data-theme='light'] .echo-card .echo-equipment>span,
 :root[data-theme='light'] .echo-card .echo-owner-picker .multi-select-trigger { border-color: rgba(32,50,44,.16); background: var(--surface); color: var(--theme-text); }
@@ -448,7 +450,7 @@
 }
 :root[data-theme='light'] :is(.echo-level-editor,.echo-stat-line,.echo-substat-row,.echo-fixed-stat,.scan-readonly-field,.scan-substats) { background: var(--surface-2); }
 :root[data-theme='light'] :is(.echo-editor-fields label,.echo-editor-previews .eyebrow) { color: var(--muted); }
-:root[data-theme='light'] :is(.echo-editor-fields input,.echo-editor-fields select,.echo-level-editor button,.echo-search-trigger,.echo-search-menu,.echo-search-menu button,.multi-select-trigger,.multi-select-menu,.multi-select-options button,.echo-owner-picker .echo-owner-options,.echo-equipment>span) {
+:root[data-theme='light'] :is(.echo-editor-fields input:not([type=range]),.echo-editor-fields select,.echo-search-trigger,.echo-search-menu,.echo-search-menu button,.multi-select-trigger,.multi-select-menu,.multi-select-options button,.echo-owner-picker .echo-owner-options,.echo-equipment>span) {
   border-color: var(--line);
   background: var(--surface);
   color: var(--theme-text);
@@ -568,7 +570,7 @@
   background: var(--surface-2);
   color: var(--theme-text);
 }
-:root[data-theme='light'] :is(.sonata-picker-trigger,.sort-select,.optimizer-command-bar select,.theorycraft-editor :is(input,select,textarea),.review-fields :is(input,select),.settings-modal :is(input,select),.stat-editor :is(input,select),.build-controls :is(input,select),.score-weights input,.buff-editor :is(input,select)) {
+:root[data-theme='light'] :is(.sonata-picker-trigger,.sort-select,.optimizer-command-bar select,.theorycraft-editor :is(input,select,textarea),.review-fields :is(input:not([type=range]),select),.settings-modal :is(input,select),.stat-editor :is(input,select),.build-controls :is(input,select),.score-weights input,.buff-editor :is(input,select)) {
   border-color: var(--line);
   background: var(--surface);
   color: var(--theme-text);

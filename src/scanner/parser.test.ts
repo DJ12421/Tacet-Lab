@@ -119,6 +119,14 @@ describe('English Echo OCR parser', () => {
     expect(separator.fields.equippedBy.value).toBe('Yangyang: Xuanling')
   })
 
+  it('recognizes the configured Rover name and leaves the element for review', async () => {
+    const candidate = await parseEchoText('Hooscamp\nCost 1\nLv. 25\nLingering Tunes\nATK % 18.0%\nEquipped by JIN-42', 'data:image/png;base64,rover-alias', 'screenshot', undefined, undefined, 'Jin-42')
+    expect(candidate.fields.equippedBy).toMatchObject({ value: 'Rover', raw: 'Equipped by JIN-42' })
+    expect(candidateErrors(candidate)).toContain("Choose Rover's element or mark the Echo unassigned.")
+    candidate.fields.equippedBy.value = 'Rover: Aero'
+    expect(candidateErrors(candidate)).not.toContain("Choose Rover's element or mark the Echo unassigned.")
+  })
+
   it('fuzzy-matches catalog source identity and Sonata names after OCR drift', async () => {
     const candidate = await parseEchoText('Cyan Feathered Her0n +25\nCOST 3\nCelestiaI Light\nSpectro DMG Bonus 30.0%\nCrit. Rate 6.3%', 'data:image/png;base64,fuzzy', 'screenshot')
     expect(candidate.fields.name.value).toBe('Cyan-Feathered Heron')

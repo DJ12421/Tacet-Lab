@@ -24,6 +24,12 @@ export function normalizeOcrText(text: string) {
   return text.replace(/[|]/g, 'I').replace(/\uFF05/g, '%').replace(/[\u2013\u2014]/g, '-').split(/\r?\n/).map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean)
 }
 
+export function isRoverScanName(raw: string, roverName?: string) {
+  const name = normalizeOcrText(raw).join(' ').normalize('NFKC').toLowerCase()
+  const alias = normalizeOcrText(roverName ?? '').join(' ').normalize('NFKC').toLowerCase()
+  return name === 'rover' || Boolean(alias && name === alias)
+}
+
 const percentageLimits: Partial<Record<StatKey, number>> = {
   hpPercent: 50, atkPercent: 50, defPercent: 50, critRate: 22, critDamage: 50,
   energyRegen: 50, basicDamage: 50, heavyDamage: 50, skillDamage: 50,
@@ -173,7 +179,7 @@ export async function imageFingerprint(dataUrl: string) {
   return hashes.map((hash) => hash.toString(16).padStart(8, '0')).join('')
 }
 
-export async function parseEchoText(text: string, imageDataUrl: string, source: ScanCandidate['source'], visual: VisualRecognition = {}, regionalStats?: { main: string; substats: string }): Promise<ScanCandidate> {
+export async function parseEchoText(text: string, imageDataUrl: string, source: ScanCandidate['source'], visual: VisualRecognition = {}, regionalStats?: { main: string; substats: string }, roverName?: string): Promise<ScanCandidate> {
   const lines = normalizeOcrText(text)
   const detailsEnd = lines.findIndex((line) => /(?:Echo|ho|no)\s+Skills?|Sonata Effect/i.test(line))
   const detailLines = detailsEnd < 0 ? lines : lines.slice(0, detailsEnd)
@@ -193,8 +199,9 @@ export async function parseEchoText(text: string, imageDataUrl: string, source: 
   const equippedLine = [...lines].reverse().find((line) => /Equipp?e?d\s+by\b/i.test(line))
   const equippedMatch = equippedLine?.match(/Equipp?e?d\s+by\b\s*(?:[:;,=-]\s*)?(.+?)\s*$/i)
   const equippedRaw = equippedMatch?.[1]?.trim() ?? ''
-  const exactEquipped = equippedRaw ? characterCatalog.find((entry) => normalizedIdentity(entry.name) === normalizedIdentity(equippedRaw)) : undefined
-  const equippedCatalog = exactEquipped ? { entry: exactEquipped, score: 1 } : equippedRaw ? closestName([equippedRaw], characterCatalog, (entry) => entry.name, 0.72) : undefined
+  const isRover = isRoverScanName(equippedRaw, roverName)
+  const exactEquipped = equippedRaw && !isRover ? characterCatalog.find((entry) => normalizedIdentity(entry.name) === normalizedIdentity(equippedRaw)) : undefined
+  const equippedCatalog = exactEquipped ? { entry: exactEquipped, score: 1 } : equippedRaw && !isRover ? closestName([equippedRaw], characterCatalog, (entry) => entry.name, 0.72) : undefined
   const catalog = catalogMatch(lines)
   const detectedName = lines.find((line) => !parseStatLine(line) && !/(level|cost|sonata|equipped|locked|echo skills)/i.test(line) && line.length > 2) ?? 'Unknown Echo'
   const name = catalog?.name ?? detectedName.replace(/\s*\+\s*\d{1,2}.*$/, '').trim()
@@ -228,7 +235,7 @@ export async function parseEchoText(text: string, imageDataUrl: string, source: 
       sonata: { value: sonata, confidence: visualSonata?.confidence ?? (catalog?.sonatas.length === 1 ? 0.96 : confidence(sonata !== 'Unknown Sonata', 0.86)), raw: textSonata },
       mainStat: { value: mainStat, confidence: confidence(Boolean(regionalMain) || mainStatIndex >= 0, 0.9) },
       subStats,
-      equippedBy: { value: equippedCatalog?.entry.name ?? equippedRaw, confidence: equippedCatalog ? Math.max(.84, equippedCatalog.score) : confidence(Boolean(equippedMatch), 0.72), raw: equippedMatch?.[0] },
+      equippedBy: { value: isRover ? 'Rover' : equippedCatalog?.entry.name ?? equippedRaw, confidence: equippedCatalog ? Math.max(.84, equippedCatalog.score) : confidence(Boolean(equippedMatch), 0.72), raw: equippedMatch?.[0] },
       locked: { value: visual.excluded?.value ? false : (visual.locked?.value ?? false), confidence: visual.locked?.confidence ?? 0.25 },
       excluded: { value: visual.excluded?.value ?? false, confidence: visual.excluded?.confidence ?? 0.25 }
     }
@@ -265,9 +272,12 @@ export function candidateErrors(candidate: ScanCandidate) {
   if (duplicateSubstatKeys(candidate.fields.subStats.map((field) => field.value)).length) errors.push('Each substat type can only appear once.')
   if (candidate.fields.subStats.some((field) => tunableRolls[field.value.key] && !exactTunableRoll(field.value.key, field.value.value))) errors.push('Each tunable substat must match an exact in-game roll value.')
   if (candidate.buildCard) {
-    if (!characterCatalog.some((entry) => entry.id === candidate.buildCard?.characterCatalogId || normalizedIdentity(entry.name) === normalizedIdentity(candidate.buildCard?.character.value ?? ''))) errors.push('Choose the build-card character from the catalog.')
+    if (candidate.buildCard.character.value === 'Rover') errors.push("Choose Rover's element in the Character tab.")
+    else if (!characterCatalog.some((entry) => entry.id === candidate.buildCard?.characterCatalogId || normalizedIdentity(entry.name) === normalizedIdentity(candidate.buildCard?.character.value ?? ''))) errors.push('Choose the build-card character from the catalog.')
     if (!weaponCatalog.some((entry) => entry.id === candidate.buildCard?.weaponCatalogId || normalizedIdentity(entry.name) === normalizedIdentity(candidate.buildCard?.weapon.value ?? ''))) errors.push('Choose the build-card weapon from the catalog.')
     if (candidate.buildCard.skillLevels.length !== 5 || candidate.buildCard.skillLevels.some((field) => field.value < 1 || field.value > 10)) errors.push('Build-card skill levels must be between 1 and 10.')
+  } else if (candidate.fields.equippedBy.value === 'Rover') {
+    errors.push("Choose Rover's element or mark the Echo unassigned.")
   }
   return errors
 }

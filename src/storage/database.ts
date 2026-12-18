@@ -161,6 +161,17 @@ class TacetDatabase extends Dexie {
 
 export const db = new TacetDatabase()
 
+export async function addAscensionPlan(plan: AscensionPlan) {
+  return db.transaction('rw', db.ascensionPlans, async () => {
+    if (plan.choiceKey.startsWith('resonator:')) {
+      const existing = await db.ascensionPlans.filter((entry) => entry.choiceKey === plan.choiceKey).first()
+      if (existing) return false
+    }
+    await db.ascensionPlans.add(plan)
+    return true
+  })
+}
+
 const normalizedIdentity = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '')
 let namedEchoAssignmentsRepaired = false
 

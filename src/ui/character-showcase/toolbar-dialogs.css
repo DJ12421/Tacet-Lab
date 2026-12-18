@@ -354,10 +354,6 @@ body:has(>.cs-picker-backdrop) > :is(.weapon-config-backdrop,.echo-editor-backdr
   filter: none;
 }
 
-.cs-echo-picker .echo-card:hover .echo-stat-icon {
-  transform: translateY(-2px);
-}
-
 .cs-weapon-picker .wv-card:hover .wv-card-art img {
   transform: none;
 }

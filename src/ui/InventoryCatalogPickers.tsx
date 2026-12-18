@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { isSignatureWeapon, prioritizeSignatureWeapons } from '../game-data/signature-weapons'
 import { createPortal } from 'react-dom'
 import type { GeneratedCharacterSummary, GeneratedWeaponSummary } from '../game-data/catalog-types.generated'
 import { generatedCharacterSummaries } from '../game-data/character-summaries.generated'
@@ -62,15 +63,16 @@ export function CharacterCatalogPicker({ entries, onSelect, onClose, eyebrow }: 
   </Picker>
 }
 
-export function WeaponCatalogPicker({ entries, onSelect, onClose, eyebrow = 'Add to local inventory' }: CatalogPickerProps<GeneratedWeaponSummary>) {
+export function WeaponCatalogPicker({ entries, onSelect, onClose, signatureCharacterIds = [], eyebrow = 'Add to local inventory' }: CatalogPickerProps<GeneratedWeaponSummary> & { signatureCharacterIds?: readonly string[] }) {
   const [query, setQuery] = useState('')
   const [types, setTypes] = useState(weaponTypes)
   const [stats, setStats] = useState(secondaryStats)
   const [rarities, setRarities] = useState(weaponRarities)
   const search = query.trim().toLowerCase()
-  const visible = entries.filter((item) => types.includes(item.type) && rarities.includes(item.rarity)
+  const matchingWeapons = entries.filter((item) => types.includes(item.type) && rarities.includes(item.rarity)
     && stats.includes(item.secondaryStat) && item.name.toLowerCase().includes(search))
     .sort((left, right) => right.rarity - left.rarity || left.name.localeCompare(right.name))
+  const visible = prioritizeSignatureWeapons(matchingWeapons, signatureCharacterIds, (weapon) => weapon.id)
   return <Picker title="Choose a weapon" weapon eyebrow={eyebrow} query={query} setQuery={setQuery} onClose={onClose} filters={<div className="catalog-picker-filters">
     <FilterChips label="Type" hideLabel values={weaponTypes} selected={types} onChange={setTypes} renderValue={(value) => <img className="weapon-type-filter-icon" src={weaponTypeIconSource(value)} alt={value} title={value}/>}/>
     <FilterChips label="Secondary stat" hideLabel values={secondaryStats} selected={stats} onChange={setStats}/>
@@ -78,6 +80,7 @@ export function WeaponCatalogPicker({ entries, onSelect, onClose, eyebrow = 'Add
   </div>}>
     {visible.map((item) => <button type="button" className={'catalog-choice weapon-choice rarity-' + item.rarity} key={item.id} onClick={() => onSelect(item.id)}>
       <img src={item.iconSourceUrl} alt=""/><span><strong>{item.name}</strong><small>{item.type} · {'★'.repeat(item.rarity)}</small>
+        {isSignatureWeapon(item.id, signatureCharacterIds) && <span className="weapon-signature-chip">Signature</span>}
         <span className="picker-weapon-stats"><b><img className="weapon-stat-icon" src={statIconSource('atk')} alt="" aria-hidden="true"/>ATK {item.baseAtk}</b>
           <b><img className="weapon-stat-icon" src={weaponStatIconSource(item.secondaryStat)} alt="" aria-hidden="true"/>{item.secondaryStat} {item.secondaryStatValue}</b></span>
       </span>

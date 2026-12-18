@@ -5,7 +5,7 @@ import { echoCatalog } from '../game-data/echoes'
 import { generatedWeaponSummaries as weaponCatalog } from '../game-data/weapon-summaries.generated'
 import { fixedSecondaryMainStat, isMainStatAllowed, mainStatKeysByCost, primaryMainStatValue } from '../game-data/echo-main-stats'
 import { exactTunableRoll } from '../game-data/tunable-rolls'
-import { imageFingerprint, normalizeOcrText, parseStatLine, resolveTunableRoll } from './parser'
+import { imageFingerprint, isRoverScanName, normalizeOcrText, parseStatLine, resolveTunableRoll } from './parser'
 import { dedupeBySubstatKey } from '../domain/echo-substats'
 import type { OcrPool } from './ocr-pool'
 import type { PreprocessClient } from './preprocess'
@@ -165,6 +165,20 @@ async function recognizePreparedText(
 
 type BuildCardOcrResult = Awaited<ReturnType<typeof recognizeText>>
 type BuildCardCrop = Awaited<ReturnType<PreprocessClient['crop']>>
+
+function buildCardCharacter(ocr: BuildCardOcrResult | undefined, roverName?: string): Pick<BuildCardDetails, 'character' | 'characterCatalogId'> {
+  const raw = ocr?.text ?? ''
+  const isRover = isRoverScanName(raw, roverName)
+  const match = isRover ? undefined : closestCatalogEntry(raw, characterCatalog, (entry) => entry.name)
+  return {
+    character: {
+      value: isRover ? 'Rover' : match?.entry.name ?? normalizeOcrText(raw)[0] ?? '',
+      confidence: match ? Math.max(.72, match.score) : ocr?.confidence ?? 0,
+      raw: ocr?.text
+    },
+    characterCatalogId: match?.entry.id
+  }
+}
 
 export function confirmedDroppedDigitValue(line: string, reread: string) {
   const parsed = parseStatLine(line)
@@ -382,7 +396,8 @@ async function recognizeConfiguredBuildCard(
   profile: CalibrationProfile,
   pool: OcrPool,
   preprocess: PreprocessClient,
-  onStage?: (progress: number, status: string) => void
+  onStage?: (progress: number, status: string) => void,
+  roverName?: string
 ): Promise<DiagnosticScanCandidate[]> {
   const source = frame.panelImageDataUrl
   const format = buildCardFormat(frame.buildCardFormat ?? 'landscape-card')
@@ -399,7 +414,6 @@ async function recognizeConfiguredBuildCard(
     Promise.all(format.skills.map((rect, index) => recognizeText(pool, preprocess, source, `skill-${index}`, configuredRect(`skill-${index}`, rect), 'number'))),
     loadImage(source)
   ])
-  const characterMatch = closestCatalogEntry(characterOcr?.text ?? '', characterCatalog, (entry) => entry.name)
   const weaponMatch = closestCatalogEntry(weaponOcr?.text ?? '', weaponCatalog, (entry) => entry.name)
   const field = (result: BuildCardOcrResult | undefined, fallback: number, min: number, max: number) => result ? numberField(result.text, fallback, min, max) : { value: fallback, confidence: 0, raw: 'Not displayed by this card format' }
   const sequenceRect = format.sequence && configuredRect('sequence', format.sequence)
@@ -409,8 +423,7 @@ async function recognizeConfiguredBuildCard(
     : { value: 0, confidence: 0, raw: 'Review sequence from the card artwork' }
   const details: BuildCardDetails = {
     id: createLocalId(), formatId: format.id, formatConfidence: frame.buildCardFormatConfidence ?? 1,
-    character: { value: characterMatch?.entry.name ?? normalizeOcrText(characterOcr?.text ?? '')[0] ?? '', confidence: characterMatch ? Math.max(.72, characterMatch.score) : characterOcr?.confidence ?? 0, raw: characterOcr?.text },
-    characterCatalogId: characterMatch?.entry.id,
+    ...buildCardCharacter(characterOcr, roverName),
     characterLevel: field(characterLevelOcr, 90, 1, 90),
     sequence,
     skillLevels: format.skills.length === 5 ? skillOcr.map((result) => skillLevelField(result.text)) : [1, 1, 1, 1, 1].map((value) => ({ value, confidence: 0, raw: 'Not displayed by this card format' })),
@@ -615,7 +628,7 @@ export async function looksLikeOfficialBuildCard(imageDataUrl: string) {
   return samples > 0 && transitions / samples > .22
 }
 
-export async function recognizeBuildCard(frame: ScanFrame, profile: CalibrationProfile, pool: OcrPool, preprocess: PreprocessClient, onStage?: (progress: number, status: string) => void): Promise<DiagnosticScanCandidate[]> {
+export async function recognizeBuildCard(frame: ScanFrame, profile: CalibrationProfile, pool: OcrPool, preprocess: PreprocessClient, onStage?: (progress: number, status: string) => void, roverName?: string): Promise<DiagnosticScanCandidate[]> {
   if (frame.cardMetadata) {
     const card = frame.cardMetadata
     const character = characterCatalog.find((entry) => entry.id === card.characterCatalogId)!
@@ -640,7 +653,7 @@ export async function recognizeBuildCard(frame: ScanFrame, profile: CalibrationP
       }
     }))
   }
-  if (frame.buildCardFormat && frame.buildCardFormat !== 'landscape-card') return recognizeConfiguredBuildCard(frame, profile, pool, preprocess, onStage)
+  if (frame.buildCardFormat && frame.buildCardFormat !== 'landscape-card') return recognizeConfiguredBuildCard(frame, profile, pool, preprocess, onStage, roverName)
   const source = frame.panelImageDataUrl
   const configuredRect = (id: string, fallback: ScanRect) => profile.regions.find((entry) => entry.id === id)?.rect ?? fallback
   const evidenceRegion = (id: string, fallback: ScanRegion) => profile.regions.find((entry) => entry.id === id) ?? fallback
@@ -678,14 +691,12 @@ export async function recognizeBuildCard(frame: ScanFrame, profile: CalibrationP
     preprocess.crop(source, sequenceRect),
     ...skillRects.map((rect, index) => recognizeText(pool, preprocess, source, `skill-${index}`, configuredRect(`skill-${index}`, rect), 'number'))
   ])
-  const characterMatch = closestCatalogEntry(characterOcr.text, characterCatalog, (entry) => entry.name)
   const weaponMatch = closestCatalogEntry(weaponOcr.text, weaponCatalog, (entry) => entry.name)
   const sequence = classifyDiscordSequence(discordSequenceBrightness(sequenceImage, sequenceRect))
   const buildCardId = createLocalId()
   const details: BuildCardDetails = {
     id: buildCardId,
-    character: { value: characterMatch?.entry.name ?? normalizeOcrText(characterOcr.text)[0] ?? '', confidence: characterMatch ? Math.max(.72, characterMatch.score) : characterOcr.confidence, raw: characterOcr.text },
-    characterCatalogId: characterMatch?.entry.id,
+    ...buildCardCharacter(characterOcr, roverName),
     characterLevel: discordCharacterLevelField(characterLevelOcr.text),
     sequence,
     skillLevels: skillOcr.map((result) => skillLevelField(result.text)),

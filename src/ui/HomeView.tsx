@@ -42,6 +42,14 @@ const quickStarts = [
 ]
 
 const changelogEntries = [
+  { hash: '', date: 'Dec 18, 2026', title: 'Version 3.8.6 puts signature weapons first when picking gear, theorycrafting, reviewing scanned build cards, and planning upgrades' },
+  { hash: '', date: 'Dec 18, 2026', title: 'Recognize your Rover display name in Echo and build card scans, then choose the element during review' },
+  { hash: '', date: 'Dec 18, 2026', title: 'Group desktop navigation into Local Inventory and Tools, and put Weapons, Echoes, and Tools in the mobile navigation bar' },
+  { hash: '', date: 'Dec 18, 2026', title: 'Use labeled sliders for Echo levels and substat rolls, with matching controls in scan review and updated Optimizer and Teams sliders' },
+  { hash: '', date: 'Dec 18, 2026', title: 'Load Echo picker artwork as needed and improve delete button contrast in light mode' },
+  { hash: '', date: 'Dec 18, 2026', title: 'Open live tutorials on the first visit and keep Echo card buttons usable from the keyboard' },
+  { hash: '', date: 'Dec 18, 2026', title: 'Protect locked Echoes from deletion and prevent duplicate characters in Teams and Ascension Planner' },
+  { hash: '', date: 'Dec 18, 2026', title: 'Show Ascension Planner save errors and point players to in-game material locations' },
   { hash: '', date: 'Dec 12, 2026', title: 'Plan character and weapon upgrades in Ascension Planner, with saved current and target setups and material totals by source' },
   { hash: '', date: 'Dec 12, 2026', title: 'Filter materials to one ascension plan and track collected quantities across all plans' },
   { hash: '', date: 'Dec 12, 2026', title: 'Follow the Ascension Planner live guide from the catalog picker through upgrade setup and collection' },

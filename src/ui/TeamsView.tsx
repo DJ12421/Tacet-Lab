@@ -7,8 +7,8 @@ import { importedCharacterBuffs } from '../game-data/combat/imported-buffs'
 import { resolveCharacterSubstatProfile } from '../domain/character-substat-score'
 import { echoRollRating } from '../domain/echo-grade'
 import { createLocalId } from '../domain/id'
-import { resolveLoadout } from '../domain/loadouts'
-import type { BuffEffect, Build, DamageType, Echo, EquippedLoadout, FormulaResultMode, LoadoutSourceRef, OwnedCharacter, OwnedWeapon, RotationAction, ScenarioValue, StatKey, Team, TheorycraftBuild } from '../domain/types'
+import { loadoutCharacterId, resolveLoadout } from '../domain/loadouts'
+import type { BuffEffect, Build, DamageType, Echo, EquippedLoadout, FormulaResultMode, LoadoutSourceRef, OwnedCharacter, OwnedWeapon, RotationAction, ScenarioValue, StatKey, Team, TeamMember, TheorycraftBuild } from '../domain/types'
 import { characterCatalog, sonataCatalog, statLabels, weaponCatalog } from '../game-data'
 import { generatedSonataIconSources } from '../game-data/sonatas.generated'
 import type { CalculationTrace } from '../domain/combat'
@@ -519,6 +519,7 @@ function OwnedCharacterPicker({ characters, onSelect, onClose }: { characters: O
   }).sort((left, right) => Number(Boolean(right.character.favorite)) - Number(Boolean(left.character.favorite)) || left.catalog.name.localeCompare(right.catalog.name))
   return <CharacterPicker title="Choose a character" query={query} setQuery={setQuery} filters={<div className="catalog-picker-filters"><FilterChips label="Element" values={elements} selected={selectedElements} onChange={setSelectedElements} renderValue={(value) => <ElementFilterIcon element={value}/>} /><FilterChips label="Rarity" values={rarities} selected={selectedRarities} onChange={setSelectedRarities} renderValue={(value) => `${value} ★`}/></div>} onClose={onClose}>
     {visible.map(({ character, catalog }) => <button className={`catalog-choice character-choice rarity-${catalog.rarity}`} key={character.id} onClick={() => onSelect(character)}><img src={catalog.iconSourceUrl} alt=""/><span><strong>{catalog.name}</strong><small>{catalog.element} · {catalog.weaponType}</small><b>{'★'.repeat(catalog.rarity)}</b></span></button>)}
+    {!visible.length && <p className="catalog-empty">{characters.length ? 'No available characters match your filters.' : 'No characters available for this slot.'}</p>}
   </CharacterPicker>
 }
 
@@ -532,7 +533,7 @@ function ScenarioSlider({ name, value, min = 0, max, unit = 'Stacks', suffix = '
   return <div className={`tw-scenario-slider${displayedValue !== min ? ' is-active' : ''}${disabled ? ' is-unavailable' : ''}`} title={disabled ? `${name} is unavailable with this team.` : undefined}>
     <span className="tw-scenario-slider-heading"><strong>{name}</strong><b>{displayedValue}{suffix}</b></span>
     {unit && <small>{disabled ? 'Unavailable with this team' : unit}</small>}
-    <input aria-label={unit === 'Stacks' ? `${name} stacks` : name} type="range" min={min} max={max} step="1" value={displayedValue} disabled={disabled} style={{ '--tw-slider-fill':`${(displayedValue - min) / (max - min) * 100}%` } as CSSProperties} onChange={(event) => setDraft(Number(event.target.value))} onPointerUp={(event) => commit(Number(event.currentTarget.value))} onKeyUp={(event) => commit(Number(event.currentTarget.value))} onBlur={(event) => commit(Number(event.currentTarget.value))}/>
+    <input aria-label={unit === 'Stacks' ? `${name} stacks` : name} type="range" min={min} max={max} step="1" value={displayedValue} disabled={disabled} style={{ '--tw-slider-fill':(displayedValue - min) / (max - min) } as CSSProperties} onChange={(event) => setDraft(Number(event.target.value))} onPointerUp={(event) => commit(Number(event.currentTarget.value))} onKeyUp={(event) => commit(Number(event.currentTarget.value))} onBlur={(event) => commit(Number(event.currentTarget.value))}/>
     <span className="tw-scenario-slider-ticks">{ticks.map((tick) => <button type="button" aria-label={`Set ${name} to ${tick}${suffix}`} aria-pressed={displayedValue === tick} className={displayedValue === tick ? 'active' : ''} disabled={disabled} key={tick} style={{ left:`${(tick - min) / (max - min) * 100}%` }} onClick={() => { setDraft(tick); commit(tick) }}>{tick}</button>)}</span>
   </div>
 }
@@ -557,6 +558,18 @@ function TeamOverview({ model, echoes, builds, characters, weapons, equippedLoad
   const resultMode = model.team.scenario?.resultMode ?? 'expected'
   const resultModeLabel = resultMode === 'expected' ? 'Average' : resultMode === 'normal' ? 'Non-crit' : 'Critical'
   const applicableStatuses = applicableTeamStatusEffects(model.members.flatMap((member) => member.character ? [member.character.catalogId] : []))
+  const loadoutCollections = { characters, weapons, echoes, builds, equippedLoadouts, theorycraftBuilds }
+  const catalogIdsByCharacter = new Map(characters.map(({ id, catalogId }) => [id, catalogId]))
+  const sameCharacter = (leftId: string, rightId: string) => {
+    const catalogId = catalogIdsByCharacter.get(leftId)
+    return leftId === rightId || (catalogId !== undefined && catalogId === catalogIdsByCharacter.get(rightId))
+  }
+  const pickerCharacters = choosingMemberSlot === undefined ? [] : characters.filter(({ id }) =>
+    !model.members.some(({ slot, character }) => {
+      const characterId = model.team.members?.[slot]?.characterId ?? character?.id
+      return slot !== choosingMemberSlot && characterId !== undefined && sameCharacter(id, characterId)
+    })
+  )
   const loadoutOptions = characters.flatMap((character) => {
     const catalog = characterCatalog.find((entry) => entry.id === character.catalogId)
     return [
@@ -566,26 +579,44 @@ function TeamOverview({ model, echoes, builds, characters, weapons, equippedLoad
     ]
   })
   const chooseMember = async (slot: number, sourceValue: string) => {
-    const previous = model.team.members?.[slot]
-    const members = [...(model.team.members ?? [])]
+    let selection: Pick<TeamMember, 'characterId' | 'loadoutSource'> | undefined
     if (sourceValue) {
-      const separator = sourceValue.indexOf(':'); const type = sourceValue.slice(0, separator); const id = sourceValue.slice(separator + 1)
+      const separator = sourceValue.indexOf(':')
+      const type = sourceValue.slice(0, separator)
+      const id = sourceValue.slice(separator + 1)
       const loadoutSource: LoadoutSourceRef = type === 'equipped' ? { type, characterId: id } : type === 'saved' ? { type, buildId: id } : { type: 'theorycraft', theorycraftBuildId: id }
-      const characterId = type === 'equipped' ? id : type === 'saved' ? (builds.find((entry) => entry.id === id)?.characterId ?? characters.find((entry) => entry.catalogId === builds.find((build) => build.id === id)?.resonatorId)?.id) : theorycraftBuilds.find((entry) => entry.id === id)?.characterId
+      const characterId = loadoutCharacterId(loadoutSource, loadoutCollections)
       if (!characterId) return
-      const record = { memberId: previous?.memberId ?? `member:${model.team.id}:${createLocalId()}`, characterId, loadoutSource, compareSource: previous?.characterId === characterId ? previous.compareSource : undefined }
-      if (slot < members.length) members[slot] = record
-      else members.push(record)
-    } else members.splice(slot, 1)
-    const buildIds = members.map((member) => member.memberId)
-    const scenario = model.team.scenario
-    const keepBuildRecords = <T,>(records: Record<string, T> = {}) => Object.fromEntries(Object.entries(records).filter(([buildId]) => buildIds.includes(buildId)))
-    await updateTeam({
-      members, buildIds,
-      actions: model.team.actions.filter((action) => buildIds.includes(action.buildId)),
-      buffs: (model.team.buffs ?? []).filter((buff) => buildIds.includes(buff.sourceBuildId)),
-      ...(scenario ? { scenario: { ...scenario, memberConditions: keepBuildRecords(scenario.memberConditions), selectedTargetByBuild: keepBuildRecords(scenario.selectedTargetByBuild), ...(scenario.compareBuildId && buildIds.includes(scenario.compareBuildId) ? {} : { compareBuildId: undefined }) } } : {})
+      selection = { characterId, loadoutSource }
+    }
+    const expectedMemberId = model.team.members?.[slot]?.memberId ?? model.team.buildIds[slot]
+    await db.transaction('rw', db.teams, async () => {
+      const current = await db.teams.get(model.team.id)
+      if (!current) return
+      const members: TeamMember[] = current.members ? [...current.members] : current.buildIds.map((buildId) => {
+        const loadoutSource: LoadoutSourceRef = { type: 'saved', buildId }
+        return { memberId: buildId, characterId: loadoutCharacterId(loadoutSource, loadoutCollections) ?? '', loadoutSource }
+      })
+      const previous = members[slot]
+      if (previous?.memberId !== expectedMemberId) return
+      if (selection) {
+        const { characterId, loadoutSource } = selection
+        if (members.some((member, index) => index !== slot && sameCharacter(characterId, member.characterId))) return
+        const record = { memberId: previous?.memberId ?? `member:${current.id}:${createLocalId()}`, characterId, loadoutSource, compareSource: previous?.characterId === characterId ? previous.compareSource : undefined }
+        if (previous) members[slot] = record
+        else members.push(record)
+      } else members.splice(slot, 1)
+      const buildIds = members.map((member) => member.memberId)
+      const scenario = current.scenario
+      const keepBuildRecords = <T,>(records: Record<string, T> = {}) => Object.fromEntries(Object.entries(records).filter(([buildId]) => buildIds.includes(buildId)))
+      await db.teams.update(current.id, {
+        members, buildIds,
+        actions: current.actions.filter((action) => buildIds.includes(action.buildId)),
+        buffs: (current.buffs ?? []).filter((buff) => buildIds.includes(buff.sourceBuildId)),
+        ...(scenario ? { scenario: { ...scenario, memberConditions: keepBuildRecords(scenario.memberConditions), selectedTargetByBuild: keepBuildRecords(scenario.selectedTargetByBuild), ...(scenario.compareBuildId && buildIds.includes(scenario.compareBuildId) ? {} : { compareBuildId: undefined }) } } : {})
+      })
     })
+    await refresh()
   }
   const scenario = <details className="tw-environment-details tw-panel" open={scenarioOpen} onToggle={(event) => setScenarioOpen(event.currentTarget.open)}>
       <summary>
@@ -630,7 +661,7 @@ function TeamOverview({ model, echoes, builds, characters, weapons, equippedLoad
     {selectedSlot === undefined ? <section className="tw-member-columns">{model.members.map((member) => { const memberOptions = member.character ? loadoutOptions.filter((option) => option.characterId === member.character?.id).map((option) => ({ ...option, label: option.shortLabel })) : loadoutOptions; return <TeamMemberColumn key={member.slot} member={member} model={model} loadoutOptions={memberOptions} onChooseCharacter={() => setChoosingMemberSlot(member.slot)} onAssign={(source) => chooseMember(member.slot, source)} onManage={() => { if (member.character) setManagingMemberSlot(member.slot) }}/> })}</section>
       : <div className="tw-v2-member-controls tw-panel"><div><span className="eyebrow">Team member {selectedSlot + 1}</span><strong>{selectedMember?.catalog?.name ?? 'Empty slot'}</strong><small>{selectedMember?.build?.name ?? 'Choose a character to start'}</small></div><div><button type="button" onClick={() => setChoosingMemberSlot(selectedSlot)}>{selectedMember?.build ? 'Change character' : 'Choose character'}</button>{selectedMember?.character && <button type="button" onClick={() => setManagingMemberSlot(selectedSlot)}>Change build</button>}{selectedMember?.build && <button type="button" onClick={() => void chooseMember(selectedSlot, '')}>Remove from team</button>}</div></div>}
     {selectedSlot === undefined && <BuffWorkspace model={model} updateTeam={updateTeam}/>}
-    {choosingMemberSlot !== undefined && <OwnedCharacterPicker characters={characters} onSelect={(character) => { void chooseMember(choosingMemberSlot, `equipped:${character.id}`); setChoosingMemberSlot(undefined) }} onClose={() => setChoosingMemberSlot(undefined)}/>} 
+    {choosingMemberSlot !== undefined && <OwnedCharacterPicker characters={pickerCharacters} onSelect={(character) => { void chooseMember(choosingMemberSlot, `equipped:${character.id}`); setChoosingMemberSlot(undefined) }} onClose={() => setChoosingMemberSlot(undefined)}/>}
     {managingMemberSlot !== undefined && model.members[managingMemberSlot]?.character && <BuildManagementModal characterId={model.members[managingMemberSlot].character!.id} echoes={echoes} builds={builds} characters={characters} weapons={weapons} equippedLoadouts={equippedLoadouts} theorycraftBuilds={theorycraftBuilds} refresh={refresh} onSelect={(source) => { const value = source.type === 'equipped' ? `equipped:${source.characterId}` : source.type === 'saved' ? `saved:${source.buildId}` : `theorycraft:${source.theorycraftBuildId}`; void chooseMember(managingMemberSlot, value); setManagingMemberSlot(undefined) }} onClose={() => setManagingMemberSlot(undefined)} onEditTheorycraft={setEditingTheorycraft}/>}
   </div>
 }

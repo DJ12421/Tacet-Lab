@@ -190,28 +190,90 @@
   padding: 0 12px 10px 54px;
 }
 
-.echo-roll-slider input {
-  width: 100%;
-  min-height: 20px;
+.echo-range {
+  --echo-range-thumb: 16px;
+  --echo-range-gutter: 12px;
+  --echo-range-fill: calc(var(--echo-range-thumb) / 2 + (100% - var(--echo-range-thumb)) * var(--echo-range-progress));
+  --echo-range-track: linear-gradient(to right, var(--gold) var(--echo-range-fill), var(--line) var(--echo-range-fill));
+}
+
+.echo-range input[type=range] {
+  display: block;
+  appearance: none;
+  width: calc(100% - 2 * var(--echo-range-gutter));
+  height: 28px;
+  min-height: 0;
+  margin: 0 var(--echo-range-gutter);
   padding: 0;
-  accent-color: var(--gold);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
-.echo-roll-slider>div {
-  display: flex;
-  justify-content: space-between;
-  gap: 3px;
+.echo-range input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--echo-range-track);
 }
 
-.echo-roll-slider i {
-  color: #63706d;
+.echo-range input::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--echo-range-track);
+}
+
+.echo-range input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--echo-range-thumb);
+  height: var(--echo-range-thumb);
+  margin-top: calc((6px - var(--echo-range-thumb)) / 2);
+  border: 0;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.echo-range input::-moz-range-thumb {
+  width: var(--echo-range-thumb);
+  height: var(--echo-range-thumb);
+  border: 0;
+  border-radius: 50%;
+  background: var(--gold);
+}
+
+.echo-range-ticks {
+  position: relative;
+  min-height: 30px;
+  margin-inline: calc(var(--echo-range-gutter) + var(--echo-range-thumb) / 2);
   font-size: var(--font-size-caption);
-  font-style: normal;
+  font-variant-numeric: tabular-nums;
 }
 
-.echo-roll-slider i.active {
+.echo-range-ticks > :is(button, span) {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.echo-range-ticks > button {
+  min-height: 26px;
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.echo-range-ticks > :is(button, span).active {
   color: var(--gold);
   font-weight: 800;
+}
+
+.echo-range-ticks > button:hover {
+  text-decoration: underline;
+  color: var(--gold);
 }
 
 .echo-editor-previews {
@@ -453,21 +515,12 @@
   .echo-roll-slider {
     padding-left: 12px;
   }
-  .echo-roll-slider i:nth-child(even) {
-    display: none;
-  }
 }
 
 /* Scanner level metadata and character assignment picker. */
 
-.scan-level-editor label>.confidence {
-  right: 50px;
-  top: 0;
-}
-
-.scan-level-editor label>strong {
-  min-width: 36px;
-  text-align: right;
+.scan-level-editor .echo-level-heading > .confidence {
+  position: static;
 }
 
 .scan-character-picker .echo-search-menu button {

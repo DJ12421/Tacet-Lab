@@ -85,6 +85,7 @@ function validateEvidence(candidate: DiagnosticScanCandidate, region: ScanRegion
 
 export interface RecognizeFrameOptions {
   onStage?: (progress: number, status: string) => void
+  roverName?: string
 }
 
 export async function recognizeFrame(
@@ -118,10 +119,10 @@ export async function recognizeFrame(
 
   const rawByRegion = new Map([...textResults].map(([key, value]) => [key, value.text]))
   let orderedText = assembledRegionalText(profile, rawByRegion)
-  const textOnly = await parseEchoText(orderedText, frame.panelImageDataUrl, frame.source === 'manual' ? 'manual' : frame.source, {}, regionalStatText(rawByRegion))
+  const textOnly = await parseEchoText(orderedText, frame.panelImageDataUrl, frame.source === 'manual' ? 'manual' : frame.source, {}, regionalStatText(rawByRegion), options.roverName)
   const allowedSonatas = echoCatalog.find((entry) => entry.name === textOnly.fields.name.value)?.sonatas
   const visual = await recognizeVisualFields(frame.panelImageDataUrl, sonataRect, allowedSonatas, profile.regions)
-  let candidate = await parseEchoText(orderedText, frame.panelImageDataUrl, frame.source === 'manual' ? 'manual' : frame.source, visual, regionalStatText(rawByRegion)) as DiagnosticScanCandidate
+  let candidate = await parseEchoText(orderedText, frame.panelImageDataUrl, frame.source === 'manual' ? 'manual' : frame.source, visual, regionalStatText(rawByRegion), options.roverName) as DiagnosticScanCandidate
   if (substats && candidate.fields.subStats.length < maxSubStatsForLevel(candidate.fields.level.value)) {
     const expanded = { ...substats, rect: { ...substats.rect, height: Math.min(1 - substats.rect.y, substats.rect.height * 1.08) } }
     const retries = [{ region: substats, strategy: 'contrast' }, { region: expanded, strategy: 'bright-substat-block' }, { region: substats, strategy: 'text' }] as const
@@ -134,7 +135,7 @@ export async function recognizeFrame(
       const retryRaw = new Map(rawByRegion)
       retryRaw.set(SUBSTAT_BLOCK_ID, result.text)
       const retryText = assembledRegionalText(profile, retryRaw)
-      const reparsed = await parseEchoText(retryText, frame.panelImageDataUrl, frame.source === 'manual' ? 'manual' : frame.source, visual, regionalStatText(retryRaw)) as DiagnosticScanCandidate
+      const reparsed = await parseEchoText(retryText, frame.panelImageDataUrl, frame.source === 'manual' ? 'manual' : frame.source, visual, regionalStatText(retryRaw), options.roverName) as DiagnosticScanCandidate
       if (reparsed.fields.subStats.length > candidate.fields.subStats.length && candidateErrors(reparsed).length <= candidateErrors(candidate).length) {
         candidate = reparsed
         orderedText = retryText
@@ -146,16 +147,18 @@ export async function recognizeFrame(
     }
   }
   if (candidateErrors(candidate).length || candidate.fields.name.confidence < .7) {
+    const equippedBy = candidate.fields.equippedBy
     options.onStage?.(.86, 'Running full-panel fallback')
     const fallback = await pool.recognize(frame.panelImageDataUrl, syntheticFullPanelRegion, `${frame.sessionId}:${frame.sequence}:fallback`)
     orderedText = `${orderedText}\n${fallback.text}`
-    candidate = await parseEchoText(orderedText, frame.panelImageDataUrl, frame.source === 'manual' ? 'manual' : frame.source, visual, regionalStatText(rawByRegion)) as DiagnosticScanCandidate
+    if (equippedBy.value === 'Rover' && equippedBy.raw) orderedText += `\n${equippedBy.raw}`
+    candidate = await parseEchoText(orderedText, frame.panelImageDataUrl, frame.source === 'manual' ? 'manual' : frame.source, visual, regionalStatText(rawByRegion), options.roverName) as DiagnosticScanCandidate
   }
   if (profile.layout === 'echo-detail' && candidate.fields.name.value !== textOnly.fields.name.value) {
     const finalSonatas = echoCatalog.find((entry) => entry.name === candidate.fields.name.value)?.sonatas
     if (finalSonatas) {
       const finalVisual = await recognizeVisualFields(frame.panelImageDataUrl, sonataRect, finalSonatas, profile.regions)
-      candidate = await parseEchoText(orderedText, frame.panelImageDataUrl, frame.source === 'manual' ? 'manual' : frame.source, finalVisual, regionalStatText(rawByRegion)) as DiagnosticScanCandidate
+      candidate = await parseEchoText(orderedText, frame.panelImageDataUrl, frame.source === 'manual' ? 'manual' : frame.source, finalVisual, regionalStatText(rawByRegion), options.roverName) as DiagnosticScanCandidate
     }
   }
   candidate.sessionId = frame.sessionId
@@ -185,7 +188,8 @@ export async function rerunRegion(
   regionId: string,
   pool: OcrPool,
   preprocess: PreprocessClient,
-  onStage?: (progress: number, status: string) => void
+  onStage?: (progress: number, status: string) => void,
+  roverName?: string
 ) {
   const region = profile.regions.find((entry) => entry.id === regionId)
   if (!region) throw new Error('The selected field region is not available in this calibration profile.')
@@ -204,7 +208,7 @@ export async function rerunRegion(
     rarity: candidate.fields.rarity, sonata: candidate.fields.sonata, locked: candidate.fields.locked, excluded: candidate.fields.excluded
   }
   const regionalText = assembledRegionalText(profile, rawByRegion)
-  const reparsed = await parseEchoText(regionalText, frame.panelImageDataUrl, candidate.source, visual, regionalStatText(rawByRegion)) as DiagnosticScanCandidate
+  const reparsed = await parseEchoText(regionalText, frame.panelImageDataUrl, candidate.source, visual, regionalStatText(rawByRegion), roverName) as DiagnosticScanCandidate
   const fields = { ...candidate.fields }
   if (region.kind === 'name') {
     fields.name = reparsed.fields.name
@@ -212,7 +216,7 @@ export async function rerunRegion(
       const possibleSonatas = echoCatalog.find((entry) => entry.name === fields.name.value)?.sonatas
       if (possibleSonatas && (fields.name.value !== candidate.fields.name.value || !possibleSonatas.includes(fields.sonata.value))) {
         const refreshedVisual = await recognizeVisualFields(frame.panelImageDataUrl, profile.regions.find((entry) => entry.kind === 'sonata')?.rect, possibleSonatas, profile.regions)
-        const refreshed = await parseEchoText(regionalText, frame.panelImageDataUrl, candidate.source, refreshedVisual, regionalStatText(rawByRegion))
+        const refreshed = await parseEchoText(regionalText, frame.panelImageDataUrl, candidate.source, refreshedVisual, regionalStatText(rawByRegion), roverName)
         fields.sonata = refreshed.fields.sonata
       }
     }

@@ -25,6 +25,38 @@ describe('application shell', () => {
     expect(await screen.findByText('Scan Echoes. Skip the typing.', {}, { timeout: 5_000 })).toBeInTheDocument()
   }, 15_000)
 
+  it('automatically opens each page tutorial once and lets visitors replay it', async () => {
+    const dashboardKey = 'tacet-lab-visited-dashboard'
+    const echoesKey = 'tacet-lab-visited-echoes'
+    const previousDashboardVisit = window.localStorage.getItem(dashboardKey)
+    const previousEchoesVisit = window.localStorage.getItem(echoesKey)
+    window.localStorage.removeItem(dashboardKey)
+    window.localStorage.removeItem(echoesKey)
+    try {
+      const app = render(<App/>)
+      const gettingStarted = await screen.findByRole('region', { name: 'Getting started live tutorial' })
+      expect(gettingStarted).toHaveTextContent('First visit')
+      const navigation = within(screen.getByRole('complementary', { name: 'Primary navigation' }).querySelector('.desktop-nav') as HTMLElement)
+      fireEvent.click(navigation.getByRole('button', { name: /^Echoes$/ }))
+      const echoesTutorial = await screen.findByRole('region', { name: 'Manage your Echoes live tutorial' })
+      expect(screen.queryByRole('region', { name: 'Getting started live tutorial' })).not.toBeInTheDocument()
+      fireEvent.click(within(echoesTutorial).getByRole('button', { name: 'Exit tutorial' }))
+      expect(window.localStorage.getItem(echoesKey)).toBe('true')
+
+      app.unmount()
+      render(<App/>)
+      await screen.findByText('Your Echoes')
+      expect(screen.queryByRole('region', { name: 'Manage your Echoes live tutorial' })).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Start live tutorial for this section' }))
+      expect(screen.getByRole('region', { name: 'Manage your Echoes live tutorial' })).toHaveTextContent('Welcome back')
+    } finally {
+      if (previousDashboardVisit === null) window.localStorage.removeItem(dashboardKey)
+      else window.localStorage.setItem(dashboardKey, previousDashboardVisit)
+      if (previousEchoesVisit === null) window.localStorage.removeItem(echoesKey)
+      else window.localStorage.setItem(echoesKey, previousEchoesVisit)
+    }
+  }, 15_000)
+
   it('warns before leaving a scanner session with unsaved Echo data', async () => {
     render(<App/>)
     await screen.findByRole('heading', { level: 1 })

@@ -12,6 +12,12 @@
   gap: 16px;
 }
 
+.resource-workspace > :is(.resource-plan, .resource-totals) {
+  align-content: start;
+  max-height: 55dvh;
+  overflow: auto;
+}
+
 .resource-plan > .resource-section-heading,
 .resource-plan-actions {
   display: flex;
@@ -351,6 +357,11 @@
 @media (min-width: 1100px) {
   .resource-workspace {
     grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+  }
+
+  .resource-workspace > :is(.resource-plan, .resource-totals) {
+    max-height: max(16rem, calc(100dvh - 16rem));
+    overscroll-behavior-y: contain;
   }
 
   .resource-card-grid {

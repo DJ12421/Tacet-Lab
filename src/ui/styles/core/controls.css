@@ -1,6 +1,6 @@
 /* Top bar brand, chip filters, and concise supporting copy. */
 
-.topbar>div.topbar-brand {
+.topbar>.topbar-brand {
   display: grid;
   grid-template-columns: 56px auto;
   column-gap: 10px;
@@ -286,13 +286,13 @@
 }
 
 @media (max-width:760px) {
-  .topbar>div.topbar-brand {
+  .topbar>.topbar-brand {
     margin-left: 0;
   }
 }
 
 @media (max-width:650px) {
-  .topbar>div.topbar-brand { grid-template-columns: 48px auto; }
+  .topbar>.topbar-brand { grid-template-columns: 48px auto; }
   .topbar-brand img { width: 48px; height: 48px; }
   .topbar-brand :is(strong,small) { display: none; }
 

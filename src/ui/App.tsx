@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import type { AppSettings, AppView, CustomThemeColors } from '../domain/types'
 import { clearAccount, db, saveSettings } from '../storage/database'
 import { setEquippedEchoIds } from '../storage/loadouts'
@@ -29,19 +29,25 @@ const ResourceCalculatorView = lazy(() => import('./ResourceCalculatorView').the
 const ScannerView = lazy(() => import('./ScannerView').then(({ ScannerView }) => ({ default: ScannerView })))
 const TeamsView = lazy(() => import('./TeamsView').then(({ TeamsView }) => ({ default: TeamsView })))
 const sidebarIconRoot = `${import.meta.env.BASE_URL}sidebar-icons/`
-type NavItem = { view: AppView; label: string; icon?: string; legacyIcon?: Parameters<typeof Icon>[0]['name'] }
-const nav: NavItem[] = [
-  { view: 'dashboard', label: 'Home', icon: 'home.svg' },
-  { view: 'archive', label: 'Archive', icon: 'archive.svg' },
-  { view: 'echoes', label: 'Echoes', icon: 'echoes.svg' },
-  { view: 'weapons', label: 'Weapons', icon: 'weapons.svg' },
+type NavItem = { view: AppView; label: string; icon?: string; legacyIcon?: Parameters<typeof Icon>[0]['name']; mobileHint?: string }
+const homeNav: NavItem = { view: 'dashboard', label: 'Home', icon: 'home.svg' }
+const inventoryNav: NavItem[] = [
   { view: 'characters', label: 'Characters', icon: 'characters.svg' },
-  { view: 'teams', label: 'Teams', icon: 'teams.webp' },
-  { view: 'scanner', label: 'Scanner', legacyIcon: 'scan' },
-  { view: 'ascension-planner', label: 'Ascension Planner', legacyIcon: 'calculator' }
+  { view: 'weapons', label: 'Weapons', icon: 'weapons.svg' },
+  { view: 'echoes', label: 'Echoes', icon: 'echoes.svg' }
 ]
-const mobilePrimaryNav = nav.filter((item) => ['dashboard', 'echoes', 'characters', 'teams'].includes(item.view))
-const mobileMoreNav = (['weapons', 'archive', 'scanner', 'ascension-planner'] as AppView[]).flatMap((view) => nav.find((item) => item.view === view) ?? [])
+const toolsNav: NavItem[] = [
+  { view: 'archive', label: 'Archive', icon: 'archive.svg' },
+  { view: 'ascension-planner', label: 'Ascension Planner', legacyIcon: 'calculator' },
+  { view: 'teams', label: 'Teams', icon: 'teams.webp' },
+  { view: 'scanner', label: 'Scanner', legacyIcon: 'scan', mobileHint: 'Upload or enter Echoes manually on mobile' }
+]
+const utilityNav: NavItem[] = [
+  { view: 'partnerships', label: 'Partnerships', legacyIcon: 'team' },
+  { view: 'guides', label: 'Guides', legacyIcon: 'info', mobileHint: 'Tutorials and Privacy & Legal' }
+]
+const mobileToolsNav = [homeNav, ...toolsNav, ...utilityNav]
+const nav = [...inventoryNav, ...mobileToolsNav]
 const sidebarPinStorageKey = 'tacet-lab-sidebar-pinned'
 const themes: AppSettings['theme'][] = ['spectro', 'glacio', 'fusion', 'electro', 'aero', 'havoc', 'light', 'custom']
 const customThemeLabels: Record<keyof CustomThemeColors, string> = { accent: 'Accent', mint: 'Mint', background: 'Background', surface: 'Panels', text: 'Text' }
@@ -150,6 +156,27 @@ function pathForRoute(route: AppRoute) {
   return `${appRootPath}${routePath(route)}` || '/'
 }
 
+function AutoTutorial({ guideId, enabled, counts, isFirstVisit, markVisited, onClose }: {
+  guideId: GuideId | undefined
+  enabled: boolean
+  counts: GuideCounts
+  isFirstVisit: (id: GuideId) => boolean
+  markVisited: (id: GuideId) => void
+  onClose: (id: GuideId, completed: boolean) => void
+}) {
+  const [activeId, setActiveId] = useState<GuideId | null>(null)
+  useEffect(() => {
+    if (!enabled || activeId || !guideId || !isFirstVisit(guideId)) return
+    markVisited(guideId)
+    setActiveId(guideId)
+  }, [activeId, enabled, guideId, isFirstVisit, markVisited])
+
+  return activeId && <LiveTutorial id={activeId} counts={counts} firstVisit onClose={(completed) => {
+    setActiveId(null)
+    onClose(activeId, completed)
+  }}/>
+}
+
 export default function App() {
   const [route, setRouteState] = useState<AppRoute>(() => routeFromLocation())
   const view = route.view
@@ -161,13 +188,14 @@ export default function App() {
   const [customPreview, setCustomPreview] = useState<CustomThemeColors | null>(null)
   const [importOpen, setImportOpen] = useState(() => new URLSearchParams(window.location.search).get('import') === '1')
   const [exportOpen, setExportOpen] = useState(false)
-  const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
-  const mobileMoreRef = useRef<HTMLDialogElement>(null)
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false)
+  const mobileToolsRef = useRef<HTMLDialogElement>(null)
   const [toast, setToast] = useState('')
   const [scannerSessionAtRisk, setScannerSessionAtRisk] = useState(false)
   const [teamsGalleryRequest, setTeamsGalleryRequest] = useState(0)
   const [tutorialId, setTutorialId] = useState<GuideId | null>(null)
   const [tutorialFirstVisit, setTutorialFirstVisit] = useState(true)
+  const visitedGuides = useRef(new Set<GuideId>())
   const [navigationVersion, setNavigationVersion] = useState(0)
   const previousView = useRef(view)
   const [sidebarPinned, setSidebarPinned] = useState(() => {
@@ -217,15 +245,15 @@ export default function App() {
   }, [settingsOpen])
   const sidebarOpen = sidebarPinned || (sidebarOpenOverride ?? view === 'dashboard')
   const sidebarReserved = sidebarPinned || (view === 'dashboard' && sidebarOpenOverride !== false)
-  const mobileMoreActive = mobileMoreNav.some((item) => item.view === view) || ['guides', 'partnerships', 'legal'].includes(view)
-  useBodyScrollLock(mobileMoreOpen)
+  const mobileToolsActive = mobileToolsNav.some((item) => item.view === view) || view === 'legal'
+  useBodyScrollLock(mobileToolsOpen)
 
   useEffect(() => {
-    const dialog = mobileMoreRef.current
+    const dialog = mobileToolsRef.current
     if (!dialog) return
-    if (mobileMoreOpen && !dialog.open) dialog.showModal()
-    if (!mobileMoreOpen && dialog.open) dialog.close()
-  }, [mobileMoreOpen])
+    if (mobileToolsOpen && !dialog.open) dialog.showModal()
+    if (!mobileToolsOpen && dialog.open) dialog.close()
+  }, [mobileToolsOpen])
 
   const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 2600) }
   const confirmLeaveRoute = (nextRoute: AppRoute) => {
@@ -235,12 +263,6 @@ export default function App() {
   const setRoute = (nextRoute: AppRoute, historyMode: 'push' | 'replace' = 'push') => {
     if (routePath(nextRoute) === routePath(route)) return true
     if (!confirmLeaveRoute(nextRoute)) return false
-    if (nextRoute.view !== view && guideFor(view)) {
-      try { window.localStorage.setItem(`tacet-lab-visited-${view}`, 'true') } catch { /* Local storage may be unavailable. */ }
-    }
-    if (route.view === 'teams' && route.teamCharacter && (nextRoute.view !== 'teams' || nextRoute.team !== route.team || nextRoute.teamCharacter !== route.teamCharacter || nextRoute.teamSection !== route.teamSection)) {
-      try { window.localStorage.setItem(`tacet-lab-visited-${route.teamSection === 'optimize' ? 'optimizer' : route.teamSection ?? 'overview'}`, 'true') } catch { /* Local storage may be unavailable. */ }
-    }
     setScannerSessionAtRisk(false)
     setSettingsOpen(false)
     setImportOpen(false)
@@ -264,7 +286,7 @@ export default function App() {
     return setRoute({ ...route, teamLayout: toV2 ? 'v2' : undefined, teamSection })
   }
   const navigateFromShell = (nextView: AppView) => {
-    setMobileMoreOpen(false)
+    setMobileToolsOpen(false)
     setSidebarOpenOverride(null)
     if (setView(nextView) && nextView === 'teams') setTeamsGalleryRequest((request) => request + 1)
   }
@@ -277,15 +299,18 @@ export default function App() {
       setTutorialId(id)
     }
   }
-  const isFirstVisit = (id: GuideId) => {
+  const isFirstVisit = useCallback((id: GuideId) => {
+    if (visitedGuides.current.has(id)) return false
     try { return window.localStorage.getItem(`tacet-lab-visited-${id}`) !== 'true' } catch { return true }
-  }
-  const closeTutorial = (completed: boolean) => {
-    if (tutorialId) {
-      try { window.localStorage.setItem(`tacet-lab-visited-${tutorialId}`, 'true') } catch { /* Local storage may be unavailable. */ }
-    }
-    if (completed && tutorialId) {
-      try { window.localStorage.setItem(`tacet-lab-tutorial-${tutorialId}`, 'complete') } catch { /* Local storage may be unavailable. */ }
+  }, [])
+  const markVisited = useCallback((id: GuideId) => {
+    visitedGuides.current.add(id)
+    try { window.localStorage.setItem(`tacet-lab-visited-${id}`, 'true') } catch { /* Keep the visit in memory when storage is unavailable. */ }
+  }, [])
+  const closeTutorial = (id: GuideId, completed: boolean) => {
+    markVisited(id)
+    if (completed) {
+      try { window.localStorage.setItem(`tacet-lab-tutorial-${id}`, 'complete') } catch { /* Local storage may be unavailable. */ }
       notify('Tutorial complete')
     }
     setTutorialId(null)
@@ -300,12 +325,6 @@ export default function App() {
         return
       }
       setScannerSessionAtRisk(false)
-      if (nextRoute.view !== view && guideFor(view)) {
-        try { window.localStorage.setItem(`tacet-lab-visited-${view}`, 'true') } catch { /* Local storage may be unavailable. */ }
-      }
-      if (route.view === 'teams' && route.teamCharacter && (nextRoute.view !== 'teams' || nextRoute.team !== route.team || nextRoute.teamCharacter !== route.teamCharacter || nextRoute.teamSection !== route.teamSection)) {
-        try { window.localStorage.setItem(`tacet-lab-visited-${route.teamSection === 'optimize' ? 'optimizer' : route.teamSection ?? 'overview'}`, 'true') } catch { /* Local storage may be unavailable. */ }
-      }
       setSettingsOpen(false)
       setImportOpen(false)
       setExportOpen(false)
@@ -323,7 +342,7 @@ export default function App() {
     if (previousView.current !== view) window.scrollTo(0, 0)
     previousView.current = view
     const frame = requestAnimationFrame(() => {
-      if (tutorialId || document.querySelector('[aria-modal="true"], dialog[open]')) return
+      if (tutorialId || document.querySelector('.tutorial-panel, [aria-modal="true"], dialog[open]')) return
       const search = document.querySelector<HTMLInputElement>('main input[data-search]')
       if (search?.getClientRects().length) search.focus()
     })
@@ -418,6 +437,16 @@ export default function App() {
     }
   }
 
+  const openSettingsFromNav = () => {
+    setMobileToolsOpen(false)
+    setSettingsOpen(true)
+  }
+  const renderNavItem = (item: NavItem) => <button key={item.view} type="button" title={item.label} aria-label={item.label}
+    aria-current={view === item.view ? 'page' : undefined} className={view === item.view ? 'active' : ''}
+    onClick={() => navigateFromShell(item.view)}>
+    <NavIcon item={item}/><span>{item.label}</span>{item.view === 'scanner' && <b aria-hidden="true">EN</b>}
+  </button>
+
   const guideCounts: GuideCounts = { echoes: data.echoes.length, weapons: data.weapons.length, characters: data.characters.length, teams: data.teams.length }
   const contextualGuideId: GuideId | undefined = view === 'teams' && route.teamCharacter
     ? (route.teamSection === 'damage' ? undefined : route.teamSection === 'setup' ? 'overview' : route.teamSection === 'optimize' ? 'optimizer' : route.teamSection ?? 'overview')
@@ -429,17 +458,44 @@ export default function App() {
         <button className="sidebar-pin" type="button" aria-pressed={sidebarPinned} title={sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar'} onClick={() => { setSidebarPinned(!sidebarPinned); setSidebarOpenOverride(sidebarPinned ? false : true) }}><svg className="sidebar-pin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15.8 3.4 4.8 4.8-2.6 1.3-3.2 3.2.8 3.9-1.5 1.5-4.1-4.1-5.1 5.1-1.2-1.2 5.1-5.1-4.1-4.1 1.5-1.5 3.9.8 3.2-3.2 1.3-2.6Z"/></svg><span>{sidebarPinned ? 'Unpin' : 'Pin'}</span></button>
       </div>
       <button className="brand" onClick={() => setView('dashboard')}><div className="brand-mark"><i/><i/><i/></div><div><strong>TACET LAB</strong><span>BUILD PLANNER</span></div></button>
-      <nav className="desktop-nav">{nav.map((item) => <button key={item.view} type="button" title={item.label} aria-current={view === item.view ? 'page' : undefined} className={view === item.view ? 'active' : ''} onClick={() => navigateFromShell(item.view)}><NavIcon item={item}/><span>{item.label}</span>{item.view === 'scanner' && <b>EN</b>}</button>)}</nav>
-      <nav className="mobile-nav" aria-label="Mobile navigation">{mobilePrimaryNav.map((item) => <button key={item.view} type="button" aria-current={view === item.view ? 'page' : undefined} className={view === item.view ? 'active' : ''} onClick={() => navigateFromShell(item.view)}><NavIcon item={item}/><span>{item.label}</span></button>)}<button type="button" className={mobileMoreActive ? 'active' : ''} aria-current={mobileMoreActive ? 'page' : undefined} aria-haspopup="dialog" aria-expanded={mobileMoreOpen} onClick={() => setMobileMoreOpen(true)}><Icon name="more"/><span>More</span></button></nav>
-      <div className="side-bottom"><div className="local-status"><i/><div><strong>Local inventory</strong><span>{data.echoes.length} Echoes · {data.characters.length} characters · {data.weapons.length} weapons</span></div></div><button className={view === 'partnerships' ? 'active' : ''} onClick={() => setView('partnerships')}><Icon name="team"/><span>Partnerships</span></button><button className={view === 'guides' ? 'active' : ''} onClick={() => setView('guides')}><Icon name="info"/><span>Guides</span></button><button onClick={() => setSettingsOpen(true)}><Icon name="settings"/><span>Settings</span></button></div>
+      <nav className="desktop-nav" aria-label="Desktop navigation">
+        {renderNavItem(homeNav)}
+        <div className="sidebar-nav-group" role="group" aria-labelledby="sidebar-inventory-title">
+          <h2 className="sidebar-nav-heading"><span id="sidebar-inventory-title">Local Inventory</span></h2>
+          {inventoryNav.map(renderNavItem)}
+        </div>
+        <div className="sidebar-nav-group" role="group" aria-labelledby="sidebar-tools-title">
+          <h2 className="sidebar-nav-heading"><span id="sidebar-tools-title">Tools</span></h2>
+          {toolsNav.map(renderNavItem)}
+        </div>
+      </nav>
+      <nav className="mobile-nav" aria-label="Mobile navigation">
+        <div className="mobile-inventory-nav" role="group" aria-labelledby="mobile-inventory-title">
+          <span className="mobile-inventory-heading" id="mobile-inventory-title">Local Inventory</span>
+          {inventoryNav.map(renderNavItem)}
+        </div>
+        <button type="button" className={mobileToolsActive ? 'active' : ''} aria-current={mobileToolsActive ? 'true' : undefined}
+          aria-haspopup="dialog" aria-controls="mobile-tools-sheet" aria-expanded={mobileToolsOpen} onClick={() => setMobileToolsOpen(true)}>
+          <Icon name="more"/><span>Tools</span>
+        </button>
+      </nav>
+      <div className="side-bottom">
+        <div className="local-status"><i/><div><strong>Local inventory</strong><span>{data.echoes.length} Echoes · {data.characters.length} characters · {data.weapons.length} weapons</span></div></div>
+        {utilityNav.map(renderNavItem)}
+        <button type="button" aria-label="Settings" title="Settings" onClick={openSettingsFromNav}><Icon name="settings"/><span>Settings</span></button>
+      </div>
     </aside>
     <main>
-      <div className="topbar"><div className="topbar-brand"><TacetLabLogo/></div><div>{contextualGuideId && <button type="button" className="topbar-tutorial" aria-label="Start live tutorial for this section" title="Guide me through this section" onClick={() => startTutorial(contextualGuideId)}><Icon name="info"/><span>Guide me</span></button>}<button type="button" aria-label="Import data" onClick={() => setImportOpen(true)}><Icon name="upload"/><span>Import</span></button><button type="button" aria-label="Export data" onClick={() => setExportOpen(true)}><Icon name="download"/><span>Export</span></button><a className="discord-button donation-button" href="https://payments.cashfree.com/forms/tacet-lab-support" target="_blank" rel="noreferrer" aria-label="Support Tacet Lab (opens Cashfree payment page)" title="Support Tacet Lab"><Icon name="donations"/></a><a className="discord-button" href="https://discord.gg/fy66NmapWb" target="_blank" rel="noreferrer" aria-label="Join the Tacet Lab Discord" title="Join the Tacet Lab Discord"><Icon name="discord"/></a></div></div>
+      <div className="topbar"><a className="topbar-brand" href={pathForRoute({ view: 'dashboard' })} aria-label="Tacet Lab home" onClick={(event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+        event.preventDefault()
+        navigateFromShell('dashboard')
+      }}><TacetLabLogo/></a><div>{contextualGuideId && <button type="button" className="topbar-tutorial" aria-label="Start live tutorial for this section" title="Guide me through this section" onClick={() => startTutorial(contextualGuideId)}><Icon name="info"/><span>Guide me</span></button>}<button type="button" aria-label="Import data" onClick={() => setImportOpen(true)}><Icon name="upload"/><span>Import</span></button><button type="button" aria-label="Export data" onClick={() => setExportOpen(true)}><Icon name="download"/><span>Export</span></button><a className="discord-button donation-button" href="https://payments.cashfree.com/forms/tacet-lab-support" target="_blank" rel="noreferrer" aria-label="Support Tacet Lab (opens Cashfree payment page)" title="Support Tacet Lab"><Icon name="donations"/></a><a className="discord-button" href="https://discord.gg/fy66NmapWb" target="_blank" rel="noreferrer" aria-label="Join the Tacet Lab Discord" title="Join the Tacet Lab Discord"><Icon name="discord"/></a></div></div>
       <div className={`content${view === 'teams' ? ' teams-content' : ''}`}>
         <Suspense key={view} fallback={<div className="view-loading" role="status"><TacetMark/><span>Loading…</span></div>}>
         {view === 'dashboard' && <HomeView echoes={data.echoes} characters={data.characters} weapons={data.weapons} builds={data.builds} teams={data.teams} roverGender={data.settings.roverGender} navigate={setView}/>}
         {view === 'archive' && <ArchiveView roverGender={data.settings.roverGender} tab={route.archiveTab ?? 'characters'} onTabChange={(archiveTab) => setRoute({ view: 'archive', archiveTab })}/>}
-        {view === 'scanner' && <ScannerView echoes={data.echoes} refresh={data.refresh} onSessionRiskChange={setScannerSessionAtRisk}/>}
+        {view === 'scanner' && <ScannerView echoes={data.echoes} refresh={data.refresh} onSessionRiskChange={setScannerSessionAtRisk} roverName={data.settings.displayName}/>}
         {view === 'ascension-planner' && <ResourceCalculatorView roverGender={data.settings.roverGender}/>}
         {view === 'echoes' && <InventoryView echoes={data.echoes} builds={data.builds} equippedLoadouts={data.equippedLoadouts} characters={data.characters} refresh={data.refresh} openScanner={() => setView('scanner')}/>}
         {view === 'weapons' && <WeaponInventory owned={data.weapons} characters={data.characters} builds={data.builds} equippedLoadouts={data.equippedLoadouts} refresh={data.refresh} weaponIdentifier={route.weapon} onWeaponChange={(weapon) => setRoute({ view: 'weapons', weapon: weapon?.id })}/>}
@@ -458,21 +514,28 @@ export default function App() {
         {view === 'guides' && <GuidesView document={route.guide} counts={guideCounts} isFirstVisit={isFirstVisit} onSelect={(guide) => setRoute({ view: 'guides', guide })} onStart={startTutorial}/>}
         {view === 'partnerships' && <PartnershipsView/>}
         {view === 'legal' && <PrivacyLegalView/>}
+        {!tutorialId && <AutoTutorial guideId={contextualGuideId} enabled={!settingsOpen && !importOpen && !exportOpen && !mobileToolsOpen} counts={guideCounts} isFirstVisit={isFirstVisit} markVisited={markVisited} onClose={closeTutorial}/>}
         </Suspense>
       </div>
       <footer className="site-footer"><span>This is an independent fan project not affiliated with/endorsed by Wuthering Waves or Kuro Games.</span><span>Site version: {__APP_VERSION__}</span></footer>
     </main>
-    <dialog ref={mobileMoreRef} className="mobile-more-sheet" aria-labelledby="mobile-more-title" onClose={() => setMobileMoreOpen(false)} onMouseDown={(event) => { if (event.target === event.currentTarget) setMobileMoreOpen(false) }}>
+    <dialog ref={mobileToolsRef} className="mobile-more-sheet" id="mobile-tools-sheet" aria-labelledby="mobile-tools-title" onClose={() => setMobileToolsOpen(false)} onMouseDown={(event) => { if (event.target === event.currentTarget) setMobileToolsOpen(false) }}>
       <div className="mobile-more-handle" aria-hidden="true"/>
-      <header><div><span className="eyebrow">Navigation</span><h2 id="mobile-more-title">More</h2></div><button type="button" className="close" aria-label="Close navigation menu" onClick={() => setMobileMoreOpen(false)}>×</button></header>
-      <nav aria-label="More destinations">{mobileMoreNav.map((item) => <button key={item.view} type="button" aria-current={view === item.view ? 'page' : undefined} className={view === item.view ? 'active' : ''} onClick={() => navigateFromShell(item.view)}><NavIcon item={item}/><span><strong>{item.label}</strong>{item.view === 'scanner' && <small>Upload or enter Echoes manually on mobile</small>}</span></button>)}<button type="button" className={view === 'partnerships' ? 'active' : ''} aria-current={view === 'partnerships' ? 'page' : undefined} onClick={() => navigateFromShell('partnerships')}><Icon name="team"/><span><strong>Partnerships</strong><small>Community and creator spotlights</small></span></button><button type="button" className={view === 'guides' ? 'active' : ''} aria-current={view === 'guides' ? 'page' : undefined} onClick={() => navigateFromShell('guides')}><Icon name="info"/><span><strong>Guides</strong><small>Tutorials and Privacy &amp; Legal</small></span></button><button type="button" onClick={() => { setMobileMoreOpen(false); setSettingsOpen(true) }}><Icon name="settings"/><span><strong>Settings</strong><small>Appearance, build cards, and local data</small></span></button></nav>
+      <header><h2 id="mobile-tools-title">Tools</h2><button type="button" className="close" aria-label="Close tools menu" onClick={() => setMobileToolsOpen(false)}>×</button></header>
+      <nav aria-label="Tool destinations">
+        {mobileToolsNav.map((item) => <button key={item.view} type="button" aria-current={view === item.view ? 'page' : undefined}
+          className={view === item.view ? 'active' : ''} onClick={() => navigateFromShell(item.view)}>
+          <NavIcon item={item}/><span><strong>{item.label}</strong>{item.mobileHint && <small>{item.mobileHint}</small>}</span>
+        </button>)}
+        <button type="button" onClick={openSettingsFromNav}><Icon name="settings"/><span><strong>Settings</strong><small>Appearance, build cards, and local data</small></span></button>
+      </nav>
     </dialog>
     {importOpen && <ImportDataModal
       onClose={() => setImportOpen(false)}
       onImported={async (preview, options) => { await data.refresh(); notify(options.overwrite ? 'Import replaced all account data' : `Import applied: ${preview.added} new, ${preview.updated} updated, ${preview.removed} removed, ${preview.duplicates} duplicates skipped`) }}
     />}
     {exportOpen && <ExportDataModal onClose={() => setExportOpen(false)} onExported={() => notify('Backup download started')}/>}
-    {tutorialId && <LiveTutorial key={tutorialId} id={tutorialId} counts={guideCounts} firstVisit={tutorialFirstVisit} onClose={closeTutorial}/>}
+    {tutorialId && <LiveTutorial key={tutorialId} id={tutorialId} counts={guideCounts} firstVisit={tutorialFirstVisit} onClose={(completed) => closeTutorial(tutorialId, completed)}/>}
     {settingsOpen && <div className="modal-backdrop settings-backdrop" onMouseDown={closeSettings}><Panel className="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" onMouseDown={(event) => event.stopPropagation()}>
       <div className="settings-header"><div><span className="eyebrow">Preferences · Local account</span><h2 id="settings-title">Settings</h2><p>Make Tacet Lab yours. Your choices stay in this browser.</p></div><button className="close" aria-label="Close settings" onClick={closeSettings}>×</button></div>
       <form ref={settingsFormRef} onChange={(event) => setSettingsFormDirty(JSON.stringify([...new FormData(event.currentTarget).entries()]) !== settingsBaselineRef.current)} onSubmit={(event) => { event.preventDefault(); void savePreferences(event.currentTarget) }}>
@@ -492,7 +555,7 @@ export default function App() {
           </div>
         </section>
         <section className="settings-section">
-          <div className="settings-section-title"><span className="settings-section-icon"><img src={`${import.meta.env.BASE_URL}build-cards.webp`} alt="" width="20" height="20"/></span><div><strong>Build cards</strong><small>Applied to character cards.</small></div></div>
+          <div className="settings-section-title"><span className="settings-section-icon"><img src={`${import.meta.env.BASE_URL}build-cards.webp`} alt="" width="20" height="20"/></span><div><strong>Build cards</strong><small>The scanner also uses your display name to recognize Rover.</small></div></div>
           <label className="settings-name-field"><span>Display name</span><input name="displayName" maxLength={40} defaultValue={data.settings.displayName} placeholder="Resonator"/></label>
           <label className="settings-name-field"><span>User UID</span><input name="uid" inputMode="numeric" maxLength={20} defaultValue={data.settings.uid} placeholder="Enter your in-game UID"/></label>
           <label className="settings-toggle"><input type="checkbox" name="liveCharacterArt" defaultChecked={data.settings.liveCharacterArt}/><span><b>Live character artwork</b><small>Animate character art while viewing build cards.</small></span></label>
