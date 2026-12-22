@@ -1,10 +1,11 @@
 {
   "name": "tacet-lab",
-  "version": "3.8.6",
+  "version": "4.0.0",
   "license": "GPL-3.0-only",
   "private": true,
   "type": "module",
   "scripts": {
+    "data:sync:patch": "node scripts/sync-game-patch.mjs",
     "data:sync:echoes": "node scripts/sync-catalog-data.mjs",
     "data:sync:wuwalab": "node scripts/fetch-wuwalab-combat-data.mjs && node scripts/sync-imported-combat-data.mjs",
     "data:sync:scanner-signatures": "node scripts/generate-scanner-signatures.mjs",

@@ -1399,19 +1399,3 @@
 .archive-detail-echo .archive-detail-facts {
   grid-template-columns: 88px minmax(0,1fr);
 }
-.archive-tba {
-  font-style: normal;
-  font-size: .72rem;
-  font-weight: 700;
-  letter-spacing: .08em;
-  color: color-mix(in srgb, var(--gold) 70%, white);
-}
-
-.archive-tba-note {
-  margin: 0 0 1rem;
-  padding: .8rem 1rem;
-  border: 1px solid rgba(var(--gold-rgb), .35);
-  border-radius: .7rem;
-  color: color-mix(in srgb, var(--gold) 45%, white);
-  background: rgba(var(--gold-rgb), .06);
-}

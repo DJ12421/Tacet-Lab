@@ -157,7 +157,13 @@ export function equipmentBuffConditions(weapon: Pick<OwnedWeapon, 'catalogId' | 
     const activation = effect.activation
     if (activation.kind === 'always') continue
     const ids = activation.kind === 'all' ? activation.inputs : [activation.kind === 'conditional-value' ? activation.toggleInput : activation.input]
-    for (const id of ids) conditions[id] = activation.kind === 'stacks' || activation.kind === 'value' ? activation.maximum : true
+    for (const id of ids) {
+      if (effect.manualActivation) {
+        if (current[id] !== undefined) conditions[id] = current[id]
+        continue
+      }
+      conditions[id] = activation.kind === 'stacks' || activation.kind === 'value' ? activation.maximum : true
+    }
   }
   return conditions
 }
@@ -181,6 +187,11 @@ const memberFor = (input: Pick<BuildCombatInput, 'build' | 'character' | 'weapon
   const echoEnergyRegen = input.echoes.flatMap(echoStatLines).filter((line) => line.key === 'energyRegen').reduce((total, line) => total + line.value, 0)
   const weaponEnergyRegen = mechanicsRegistry.weapons[input.weapon.catalogId]?.levelStats.find((entry) => entry.level === input.weapon.level)?.stats?.filter((line) => line.stat === 'energyRegen').reduce((total, line) => total + line.value * 100, 0) ?? 0
   const skillTreeEnergyRegen = skillTreeStatLines(input.character).filter((entry) => entry.value.stat === 'energyRegen').reduce((total, entry) => total + entry.value.value * 100, 0)
+  const mainEchoId = input.echoes[0] ? echoIds.get(input.echoes[0].name) : undefined
+  const mainEcho = mainEchoId ? mechanicsRegistry.echoes?.[mainEchoId] : undefined
+  const mainEchoEnergyRegen = (mainEcho?.effects ?? []).filter(effect => effect.activation.kind === 'always')
+    .flatMap(effect => effect.operations)
+    .reduce((total, operation) => operation.kind === 'add-flat-stat' && operation.stat === 'energyRegen' ? total + operation.value * 100 : total, 0)
   return {
     memberId:input.build.id,
     character:{ id:input.character.catalogId, level:input.character.level, sequence:input.character.sequence, skillLevels:input.character.skillLevels ?? Array(5).fill(skillLevel) },
@@ -188,7 +199,7 @@ const memberFor = (input: Pick<BuildCombatInput, 'build' | 'character' | 'weapon
     conditionStats:{
       tuneBreakBoost:character ? baseTuneBreakBoost(character) : 0,
       offTuneBuildupRate:100,
-      energyRegen:100 + echoEnergyRegen + weaponEnergyRegen + skillTreeEnergyRegen
+      energyRegen:100 + echoEnergyRegen + weaponEnergyRegen + skillTreeEnergyRegen + mainEchoEnergyRegen
     },
     echoes:input.echoes.map((echo) => {
       const lines = echoStatLines(echo).map(combatStat)
@@ -335,7 +346,7 @@ export function combatEffectDefinitions(characterId: string, weaponId: string, s
   }, {})
   const effects: Array<{ effect: EffectMechanics; sourceKind: CombatEffectDefinition['sourceKind']; sourceLabel: string; sourceBadge: string }> = [
     ...(character?.effects ?? []).filter((effect) => sequence >= (effect.minimumSequence ?? 0) && sequence <= (effect.maximumSequence ?? Number.POSITIVE_INFINITY)).map((effect) => ({ effect, sourceKind:'character' as const, sourceLabel:characterCatalog.find((entry) => entry.id === characterId)?.name ?? 'Character', sourceBadge:effect.minimumSequence ? `S${effect.minimumSequence}` : 'Character' })),
-    ...(weapon?.effects ?? []).filter((effect) => rank >= (effect.minimumRank ?? 1) && rank <= (effect.maximumRank ?? Number.POSITIVE_INFINITY)).map((effect) => ({ effect, sourceKind:'weapon' as const, sourceLabel:weaponCatalog.find((entry) => entry.id === weaponId)?.name ?? 'Weapon', sourceBadge:(effect.minimumRank ?? 1) > 1 ? `R${effect.minimumRank}` : 'Weapon' })),
+    ...(weapon?.effects ?? []).filter((effect) => (!effect.requiredCharacterId || effect.requiredCharacterId === characterId) && rank >= (effect.minimumRank ?? 1) && rank <= (effect.maximumRank ?? Number.POSITIVE_INFINITY)).map((effect) => ({ effect, sourceKind:'weapon' as const, sourceLabel:weaponCatalog.find((entry) => entry.id === weaponId)?.name ?? 'Weapon', sourceBadge:(effect.minimumRank ?? 1) > 1 ? `R${effect.minimumRank}` : 'Weapon' })),
     ...Object.entries(counts).flatMap(([id, pieces]) => (mechanicsRegistry.sonatas?.[id]?.effects ?? []).filter((effect) => pieces >= (effect.minimumPieces ?? 2)).map((effect) => ({ effect, sourceKind:'sonata' as const, sourceLabel:sonataCatalog.find((entry) => String(entry.id) === id)?.name ?? 'Sonata', sourceBadge:`${effect.minimumPieces ?? 2}-Set` }))),
     ...(echoes[0] ? (mechanicsRegistry.echoes?.[echoCatalog.find((entry) => entry.name === echoes[0].name)?.id ?? '']?.effects ?? []).map((effect) => ({ effect, sourceKind:'echo' as const, sourceLabel:echoes[0].name, sourceBadge:'Echo' })) : [])
   ]
@@ -382,6 +393,7 @@ function combatSetup(input: BuildStatsInput, member: CombatMember): CombatSetup 
     disabledEffectIdsByMember:input.disabledEffectIdsByMember,
     enemy:{
       level:input.enemy.level,
+      defenseLevel:input.enemy.defenseLevel,
       cost:input.enemy.cost ?? 4,
       statusStacks:input.enemy.statusStacks,
       electroRageStacks:input.enemy.electroRageStacks,

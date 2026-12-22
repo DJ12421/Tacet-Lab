@@ -42,6 +42,11 @@ const quickStarts = [
 ]
 
 const changelogEntries = [
+  { hash: '', date: 'Dec 22, 2026', title: 'Version 4.0.0 adds Anna, Lucielle, three weapons, two Sonatas, and 22 Echoes' },
+  { hash: '', date: 'Dec 22, 2026', title: 'Calculate Anna’s and Lucielle’s combat actions, healing, and buffs, including Tune Concord damage that bypasses enemy DEF' },
+  { hash: '', date: 'Dec 22, 2026', title: 'Set enemy Defense Levels 1–3 in Teams for damage previews, rotations, and optimization' },
+  { hash: '', date: 'Dec 22, 2026', title: 'Plan ascension for the new Resonators and weapons, and scan Version 4.0 Echoes and Sonatas' },
+  { hash: '', date: 'Dec 22, 2026', title: 'Remove TBA callouts from the Archive, character details, Teams, and Optimizer' },
   { hash: '', date: 'Dec 18, 2026', title: 'Version 3.8.6 puts signature weapons first when picking gear, theorycrafting, reviewing scanned build cards, and planning upgrades' },
   { hash: '', date: 'Dec 18, 2026', title: 'Recognize your Rover display name in Echo and build card scans, then choose the element during review' },
   { hash: '', date: 'Dec 18, 2026', title: 'Group desktop navigation into Local Inventory and Tools, and put Weapons, Echoes, and Tools in the mobile navigation bar' },

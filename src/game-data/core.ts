@@ -1,6 +1,7 @@
 import type { AppSettings, CustomThemeColors, StatKey } from '../domain/types'
+import { catalogProvenance } from './catalog-provenance.generated'
 
-export const GAME_DATA_VERSION = 'catalog-3.8'
+export const GAME_DATA_VERSION = `catalog-${catalogProvenance.dataVersion}`
 
 export const statLabels: Record<StatKey, string> = {
   hp: 'HP', hpPercent: 'HP %', atk: 'ATK', atkPercent: 'ATK %', def: 'DEF', defPercent: 'DEF %',

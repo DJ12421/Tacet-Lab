@@ -246,6 +246,44 @@ export const generatedEchoCatalog:GeneratedEchoCatalogEntry[]=[
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31104_UI.webp"
   },
   {
+    "id": "6000232",
+    "name": "Boomie Zoomie",
+    "cost": 1,
+    "sonatas": [
+      "Thorns of Ambition"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 0,
+    "skillDescription": "Summon a Boomie Zoomie to ram enemies, dealing 123.26% Fusion DMG, followed by 6 instances of 11.55% Fusion DMG.\nCD: 15s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000232",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31112_UI.T_IconMonsterHead_31112_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31112_UI.webp"
+  },
+  {
+    "id": "6000233",
+    "name": "Boomie Zoomie: Fractured",
+    "cost": 1,
+    "sonatas": [
+      "Vow for Tomorrow"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 0,
+    "skillDescription": "Summon a Boomie Zoomie: Fractured to ram enemies, dealing 123.26% Fusion DMG, followed by 6 instances of 11.55% Fusion DMG.\nCD: 15s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000233",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31113_UI.T_IconMonsterHead_31113_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31113_UI.webp"
+  },
+  {
     "id": "6000221",
     "name": "Calamity Effigy",
     "cost": 4,
@@ -326,6 +364,25 @@ export const generatedEchoCatalog:GeneratedEchoCatalogEntry[]=[
     "articleUrl": "https://ww.nanoka.cc/echo/6000046",
     "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterGoods/T_IconMonsterGoods_970_UI.T_IconMonsterGoods_970_UI",
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterGoods/T_IconMonsterGoods_970_UI.webp"
+  },
+  {
+    "id": "6000243",
+    "name": "Ceto",
+    "cost": 4,
+    "sonatas": [
+      "Vow for Tomorrow"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 2,
+    "skillDescription": "Summon Ceto to attack enemies, dealing 273.60% Spectro DMG.\nThe Resonator with this Echo equipped in their main slot gains 12.00% Spectro DMG Bonus.\nCD: 20s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000243",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_34034_UI.T_IconMonsterHead_34034_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_34034_UI.webp"
   },
   {
     "id": "390077025",
@@ -588,6 +645,25 @@ export const generatedEchoCatalog:GeneratedEchoCatalogEntry[]=[
     "articleUrl": "https://ww.nanoka.cc/echo/390077005",
     "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterGoods/T_IconMonsterGoods_131_UI.T_IconMonsterGoods_131_UI",
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterGoods/T_IconMonsterGoods_131_UI.webp"
+  },
+  {
+    "id": "6000226",
+    "name": "Deep Digger",
+    "cost": 1,
+    "sonatas": [
+      "Vow for Tomorrow"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 0,
+    "skillDescription": "Transform into a Deep Digger and charge at enemies, dealing 205.20% Glacio DMG. Directions can be adjusted while charging.\nCD: 8s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000226",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31106_UI.T_IconMonsterHead_31106_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31106_UI.webp"
   },
   {
     "id": "6000110",
@@ -1567,6 +1643,44 @@ export const generatedEchoCatalog:GeneratedEchoCatalogEntry[]=[
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_34021_UI.webp"
   },
   {
+    "id": "6000242",
+    "name": "Ibar V2: Blast",
+    "cost": 3,
+    "sonatas": [
+      "Thorns of Ambition"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 1,
+    "skillDescription": "Summon an Ibar V2: Blast to slam heavily into enemies, dealing 237.60% Electro DMG.\nCD: 20s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000242",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32080_UI.T_IconMonsterHead_32080_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32080_UI.webp"
+  },
+  {
+    "id": "6000241",
+    "name": "Ibar V2: Laser",
+    "cost": 3,
+    "sonatas": [
+      "Vow for Tomorrow"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 1,
+    "skillDescription": "Summon an Ibar V2: Laser to strafe all enemies ahead, dealing 237.60% Electro DMG.\nCD: 20s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000241",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32079_UI.T_IconMonsterHead_32079_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32079_UI.webp"
+  },
+  {
     "id": "6000196",
     "name": "Iceglint Dancer",
     "cost": 1,
@@ -1624,6 +1738,44 @@ export const generatedEchoCatalog:GeneratedEchoCatalogEntry[]=[
     "articleUrl": "https://ww.nanoka.cc/echo/390080007",
     "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterGoods/T_IconMonsterGoods_321_UI.T_IconMonsterGoods_321_UI",
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterGoods/T_IconMonsterGoods_321_UI.webp"
+  },
+  {
+    "id": "6000239",
+    "name": "Iron Roar",
+    "cost": 3,
+    "sonatas": [
+      "Thorns of Ambition"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 1,
+    "skillDescription": "Summon an Iron Roar to deal 1 instance of 77.04% and 1 instance of 115.56% Spectro DMG to enemies.\nCD: 15s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000239",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32077_UI.T_IconMonsterHead_32077_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32077_UI.webp"
+  },
+  {
+    "id": "6000240",
+    "name": "Iron Roar: Fractured",
+    "cost": 3,
+    "sonatas": [
+      "Vow for Tomorrow"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 1,
+    "skillDescription": "Transform into an Iron Roar: Fractured and slam heavily into enemies, dealing 268.20% Spectro DMG.\nCD: 15s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000240",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32078_UI.T_IconMonsterHead_32078_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32078_UI.webp"
   },
   {
     "id": "6000183",
@@ -2081,6 +2233,44 @@ export const generatedEchoCatalog:GeneratedEchoCatalogEntry[]=[
     "articleUrl": "https://ww.nanoka.cc/echo/6000182",
     "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32052_UI.T_IconMonsterHead_32052_UI",
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32052_UI.webp"
+  },
+  {
+    "id": "6000227",
+    "name": "Mirabelle MBD-01",
+    "cost": 1,
+    "sonatas": [
+      "Thorns of Ambition"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 0,
+    "skillDescription": "Summon a Mirabelle MBD-01 to continuously attack enemies, dealing up to 2 instances of 38.52% and 4 instances of 28.89% Spectro DMG.\nCD: 15s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000227",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31107_UI.T_IconMonsterHead_31107_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31107_UI.webp"
+  },
+  {
+    "id": "6000246",
+    "name": "Mirabelle MBD-01: Fractured",
+    "cost": 1,
+    "sonatas": [
+      "Thorns of Ambition"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 0,
+    "skillDescription": "Summon a Mirabelle MBD-01: Fractured to continuously attack enemies, dealing up to 2 instances of 38.52% and 4 instances of 28.89% Spectro DMG.\nCD: 15s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000246",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31114_UI.T_IconMonsterHead_31114_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31114_UI.webp"
   },
   {
     "id": "6000045",
@@ -2681,6 +2871,25 @@ export const generatedEchoCatalog:GeneratedEchoCatalogEntry[]=[
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32034_UI.webp"
   },
   {
+    "id": "6000244",
+    "name": "Polemos",
+    "cost": 4,
+    "sonatas": [
+      "Thorns of Ambition"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 2,
+    "skillDescription": "Summon Polemos to attack enemies from the air, dealing 1 instance of 41.04% and 6 instances of 9.12% Fusion DMG, and then dive down to deal 177.84% Fusion DMG.\nCasting Outro Skill within 15s after summoning Polemos increases the incoming Resonator's ATK by 10.00% for 15s.\nCD: 20s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000244",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_34035_UI.T_IconMonsterHead_34035_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_34035_UI.webp"
+  },
+  {
     "id": "6000203",
     "name": "Porcelain Picket",
     "cost": 1,
@@ -2719,6 +2928,44 @@ export const generatedEchoCatalog:GeneratedEchoCatalogEntry[]=[
     "articleUrl": "https://ww.nanoka.cc/echo/6000073",
     "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32022_UI.T_IconMonsterHead_32022_UI",
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32022_UI.webp"
+  },
+  {
+    "id": "6000230",
+    "name": "R8-DIO LDR600",
+    "cost": 1,
+    "sonatas": [
+      "Vow for Tomorrow"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 0,
+    "skillDescription": "Transform into a R8-DIO LDR600 and ram enemies, dealing 2 instances of 102.60% Electro DMG.\nCD: 8s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000230",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31110_UI.T_IconMonsterHead_31110_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31110_UI.webp"
+  },
+  {
+    "id": "6000231",
+    "name": "R8-DIO LDR600: Fractured",
+    "cost": 1,
+    "sonatas": [
+      "Thorns of Ambition"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 0,
+    "skillDescription": "Summon a R8-DIO LDR600: Fractured to attack enemies, dealing 1 instance of 51.84% and 1 instance of 77.76% Electro DMG.\nCD: 8s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000231",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31111_UI.T_IconMonsterHead_31111_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31111_UI.webp"
   },
   {
     "id": "6000096",
@@ -2858,6 +3105,25 @@ export const generatedEchoCatalog:GeneratedEchoCatalogEntry[]=[
     "articleUrl": "https://ww.nanoka.cc/echo/6000194",
     "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32060_UI.T_IconMonsterHead_32060_UI",
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32060_UI.webp"
+  },
+  {
+    "id": "6000245",
+    "name": "Reminiscence: Satoris",
+    "cost": 4,
+    "sonatas": [
+      "Vow for Tomorrow"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 3,
+    "skillDescription": "Cast Echo Skill to deal Spectro DMG equal to 9.40% of the Resonator's Max HP and summon 6 thunderbolts, each dealing Spectro DMG equal to 1.28% of the Resonator's Max HP.\nThe Resonator with this Echo equipped in their main slot gains 10.00% Energy Regen.\nCD: 20s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000245",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_34038_UI.T_IconMonsterHead_34038_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_34038_UI.webp"
   },
   {
     "id": "6000225",
@@ -3061,6 +3327,44 @@ export const generatedEchoCatalog:GeneratedEchoCatalogEntry[]=[
     "articleUrl": "https://ww.nanoka.cc/echo/6000099",
     "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31053_UI.T_IconMonsterHead_31053_UI",
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31053_UI.webp"
+  },
+  {
+    "id": "6000228",
+    "name": "Scavenging Miner",
+    "cost": 1,
+    "sonatas": [
+      "Vow for Tomorrow"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 0,
+    "skillDescription": "Summon a Scavenging Miner to hurl objects at enemies, dealing 129.60% Aero DMG.\nCD: 8s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000228",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31108_UI.T_IconMonsterHead_31108_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31108_UI.webp"
+  },
+  {
+    "id": "6000229",
+    "name": "Scavenging Miner: Fractured",
+    "cost": 1,
+    "sonatas": [
+      "Thorns of Ambition"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 0,
+    "skillDescription": "Transform into a Scavenging Miner: Fractured and charge into enemies, dealing 1 instance of 41.04% and 1 instance of 164.16% Aero DMG.\nCD: 8s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000229",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31109_UI.T_IconMonsterHead_31109_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_31109_UI.webp"
   },
   {
     "id": "6000083",
@@ -3301,6 +3605,25 @@ export const generatedEchoCatalog:GeneratedEchoCatalogEntry[]=[
     "articleUrl": "https://ww.nanoka.cc/echo/390077016",
     "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterGoods/T_IconMonsterGoods_161_UI.T_IconMonsterGoods_161_UI",
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterGoods/T_IconMonsterGoods_161_UI.webp"
+  },
+  {
+    "id": "6000252",
+    "name": "Spiny Saucer",
+    "cost": 3,
+    "sonatas": [
+      "Vow for Tomorrow"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 1,
+    "skillDescription": "Summon a Spiny Saucer to attack enemies, dealing 192.60% Spectro DMG.\nCD: 15s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000252",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32081_UI.T_IconMonsterHead_32081_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32081_UI.webp"
   },
   {
     "id": "6000204",
@@ -3703,6 +4026,101 @@ export const generatedEchoCatalog:GeneratedEchoCatalogEntry[]=[
     "articleUrl": "https://ww.nanoka.cc/echo/6000188",
     "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32058_UI.T_IconMonsterHead_32058_UI",
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32058_UI.webp"
+  },
+  {
+    "id": "6000236",
+    "name": "Wreck Shark",
+    "cost": 3,
+    "sonatas": [
+      "Vow for Tomorrow"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 1,
+    "skillDescription": "Summon a Wreck Shark to attack enemies from a distance, dealing up to 8 instances of 24.06% Fusion DMG, and then dive at enemies to deal 45.01% Fusion DMG.\nCD: 20s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000236",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32074_UI.T_IconMonsterHead_32074_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32074_UI.webp"
+  },
+  {
+    "id": "6000237",
+    "name": "Wreck Shark: Blast",
+    "cost": 3,
+    "sonatas": [
+      "Thorns of Ambition"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 1,
+    "skillDescription": "Summon a Wreck Shark: Blast to attack enemies from a distance, dealing up to 8 instances of 24.06% Fusion DMG.\nCD: 15s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000237",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32075_UI.T_IconMonsterHead_32075_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32075_UI.webp"
+  },
+  {
+    "id": "6000238",
+    "name": "Wreck Shark: Swift",
+    "cost": 3,
+    "sonatas": [
+      "Thorns of Ambition"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 1,
+    "skillDescription": "Transform into a Wreck Shark: Swift to burst out of the ground, dealing 107.28% Fusion DMG, and then plunge to deal 3 instances of 53.64% Fusion DMG to enemies.\nCD: 15s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000238",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32076_UI.T_IconMonsterHead_32076_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32076_UI.webp"
+  },
+  {
+    "id": "6000234",
+    "name": "Wreckborn Siren",
+    "cost": 3,
+    "sonatas": [
+      "Thorns of Ambition"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 1,
+    "skillDescription": "Summon a Wreckborn Siren to attack enemies, dealing 218.88% Aero DMG.\nThe Resonator with this Echo equipped in their main slot gains 12.00% Aero DMG Bonus and 12.00% Basic Attack DMG Bonus. Entering the field with an Intro Skill also summons the Wreckborn Siren, dealing 54.72% Aero DMG to enemies.\nCD: 20s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000234",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32072_UI.T_IconMonsterHead_32072_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32072_UI.webp"
+  },
+  {
+    "id": "6000235",
+    "name": "Wreckborn Siren: Fractured",
+    "cost": 3,
+    "sonatas": [
+      "Vow for Tomorrow"
+    ],
+    "rarities": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "intensity": 1,
+    "skillDescription": "Summon a Wreckborn Siren: Fractured to attack enemies, dealing 218.88% Aero DMG.\nThe Resonator with this Echo equipped in their main slot gains 12.00% Aero DMG Bonus and 12.00% Basic Attack DMG Bonus. Entering the field with an Intro Skill also summons the Wreckborn Siren: Fractured, dealing 54.72% Aero DMG to enemies.\nCD: 20s",
+    "articleUrl": "https://ww.nanoka.cc/echo/6000235",
+    "iconPath": "/Game/Aki/UI/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32073_UI.T_IconMonsterHead_32073_UI",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconMonsterHead/T_IconMonsterHead_32073_UI.webp"
   },
   {
     "id": "390070067",

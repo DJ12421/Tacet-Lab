@@ -1,0 +1,46 @@
+name: Prepare game patch update
+
+on:
+  schedule:
+    - cron: '27 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Released game version (major.minor). Leave blank to detect it.'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: game-patch-candidate
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Generate a patch candidate
+        id: generate
+        env:
+          PATCH_VERSION: ${{ inputs.version }}
+        run: |
+          npm run data:sync:patch -- "${PATCH_VERSION:---latest}"
+          git diff --histogram --binary --output="$RUNNER_TEMP/tacet-lab-game-patch.diff" -- package.json package-lock.json src/game-data
+          if test -s "$RUNNER_TEMP/tacet-lab-game-patch.diff"; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+            git diff --histogram --stat -- package.json package-lock.json src/game-data >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: steps.generate.outputs.changed == 'true'
+        with:
+          name: tacet-lab-game-patch
+          path: ${{ runner.temp }}/tacet-lab-game-patch.diff
+          if-no-files-found: error

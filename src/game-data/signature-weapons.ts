@@ -13,6 +13,7 @@ const signatureWeaponByCharacter: Partial<Record<string, string>> = {
   '1210': '21020076', // Aemeath
   '1211': '21050076', // Denia
   '1212': '21010076', // Jingran
+  '1213': '21050126', // Anna
   '1302': '21050016', // Yinlin
   '1304': '21010026', // Jinhsi
   '1305': '21040016', // Xiangli Yao
@@ -37,6 +38,7 @@ const signatureWeaponByCharacter: Partial<Record<string, string>> = {
   '1510': '21040056', // Luuk Herssen
   '1511': '21030056', // Lucy
   '1512': '21030076', // Lily
+  '1513': '21030086', // Lucielle
   '1603': '21020026', // Camellya
   '1606': '21040026', // Roccia
   '1607': '21050056', // Cantarella

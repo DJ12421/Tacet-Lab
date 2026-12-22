@@ -4466,6 +4466,78 @@ export const generatedWeaponCatalog:GeneratedWeaponCatalogEntry[]=[
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconWeapon/T_IconWeapon21010094_UI.webp"
   },
   {
+    "id": "21030086",
+    "name": "Meow",
+    "description": "Everyone is just figuring out life as they go, so why not take it easy? Leave your worries to the wheel and tomorrow.\nIt's alright to stop and shed a few tears. When you wake from your dreams, just stretch out beneath the sunshine like a cat, long and leisurely.",
+    "rarity": 5,
+    "type": "Pistols",
+    "baseAtk": 412,
+    "secondaryStat": "Energy Regen",
+    "secondaryStatValue": "77%",
+    "levelStats": [
+      {
+        "level": 1,
+        "baseAtk": 33,
+        "secondaryStatValue": "17.1%"
+      },
+      {
+        "level": 10,
+        "baseAtk": 58,
+        "secondaryStatValue": "23.7%"
+      },
+      {
+        "level": 20,
+        "baseAtk": 107,
+        "secondaryStatValue": "30.4%"
+      },
+      {
+        "level": 30,
+        "baseAtk": 135,
+        "secondaryStatValue": "37%"
+      },
+      {
+        "level": 40,
+        "baseAtk": 185,
+        "secondaryStatValue": "43.7%"
+      },
+      {
+        "level": 50,
+        "baseAtk": 235,
+        "secondaryStatValue": "50.4%"
+      },
+      {
+        "level": 60,
+        "baseAtk": 285,
+        "secondaryStatValue": "57%"
+      },
+      {
+        "level": 70,
+        "baseAtk": 334,
+        "secondaryStatValue": "63.7%"
+      },
+      {
+        "level": 80,
+        "baseAtk": 384,
+        "secondaryStatValue": "70.3%"
+      },
+      {
+        "level": 90,
+        "baseAtk": 412,
+        "secondaryStatValue": "77%"
+      }
+    ],
+    "passiveName": "Old Dreams, New Light",
+    "passiveEffects": [
+      "Max HP is increased by 12%. Casting Resonance Liberation restores 8 points of Concerto Energy for the wielder, triggered once every 20s. Each time the wielder loses HP equal to at least 10% of their Max HP through their own skills or effects, they gain 1 stack of Final Blaze for 10s, stacking up to 3 times. At 3 stacks of Final Blaze, consume all stacks of Final Blaze to increase the ATK of all nearby Resonators in the team by 20% for 30s. Effects of the same name do not stack.",
+      "Max HP is increased by 15%. Casting Resonance Liberation restores 10 points of Concerto Energy for the wielder, triggered once every 20s. Each time the wielder loses HP equal to at least 10% of their Max HP through their own skills or effects, they gain 1 stack of Final Blaze for 10s, stacking up to 3 times. At 3 stacks of Final Blaze, consume all stacks of Final Blaze to increase the ATK of all nearby Resonators in the team by 25% for 30s. Effects of the same name do not stack.",
+      "Max HP is increased by 18%. Casting Resonance Liberation restores 12 points of Concerto Energy for the wielder, triggered once every 20s. Each time the wielder loses HP equal to at least 10% of their Max HP through their own skills or effects, they gain 1 stack of Final Blaze for 10s, stacking up to 3 times. At 3 stacks of Final Blaze, consume all stacks of Final Blaze to increase the ATK of all nearby Resonators in the team by 30% for 30s. Effects of the same name do not stack.",
+      "Max HP is increased by 21%. Casting Resonance Liberation restores 14 points of Concerto Energy for the wielder, triggered once every 20s. Each time the wielder loses HP equal to at least 10% of their Max HP through their own skills or effects, they gain 1 stack of Final Blaze for 10s, stacking up to 3 times. At 3 stacks of Final Blaze, consume all stacks of Final Blaze to increase the ATK of all nearby Resonators in the team by 35% for 30s. Effects of the same name do not stack.",
+      "Max HP is increased by 24%. Casting Resonance Liberation restores 16 points of Concerto Energy for the wielder, triggered once every 20s. Each time the wielder loses HP equal to at least 10% of their Max HP through their own skills or effects, they gain 1 stack of Final Blaze for 10s, stacking up to 3 times. At 3 stacks of Final Blaze, consume all stacks of Final Blaze to increase the ATK of all nearby Resonators in the team by 40% for 30s. Effects of the same name do not stack."
+    ],
+    "articleUrl": "https://ww.nanoka.cc/weapon/21030086",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconWeapon/T_IconWeapon21030086_UI.webp"
+  },
+  {
     "id": "21040046",
     "name": "Moongazer's Sigil",
     "description": "By what means do all things endure? By light and heat, by matter and word, by the mechanics of converging chances, by the soft dissolution into silence, by a moment that mimics the eternal... All things rise and fall in endless rhythm, each bearing its meaning. As for hers, it lies here within her grasp.",
@@ -4536,6 +4608,78 @@ export const generatedWeaponCatalog:GeneratedWeaponCatalogEntry[]=[
     ],
     "articleUrl": "https://ww.nanoka.cc/weapon/21040046",
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconWeapon/T_IconWeapon21040046_UI.webp"
+  },
+  {
+    "id": "21050126",
+    "name": "Nightmare's Desire",
+    "description": "Smoke clears easily, but the gulf of desire is hard to fill.\nShe steps into the mire, beyond the divide between good and evil, and in the name of blooming, hastens toward her destined withering.",
+    "rarity": 5,
+    "type": "Rectifier",
+    "baseAtk": 587,
+    "secondaryStat": "Crit. Rate",
+    "secondaryStatValue": "24.3%",
+    "levelStats": [
+      {
+        "level": 1,
+        "baseAtk": 47,
+        "secondaryStatValue": "5.4%"
+      },
+      {
+        "level": 10,
+        "baseAtk": 82,
+        "secondaryStatValue": "7.4%"
+      },
+      {
+        "level": 20,
+        "baseAtk": 153,
+        "secondaryStatValue": "9.5%"
+      },
+      {
+        "level": 30,
+        "baseAtk": 193,
+        "secondaryStatValue": "11.6%"
+      },
+      {
+        "level": 40,
+        "baseAtk": 264,
+        "secondaryStatValue": "13.7%"
+      },
+      {
+        "level": 50,
+        "baseAtk": 335,
+        "secondaryStatValue": "15.8%"
+      },
+      {
+        "level": 60,
+        "baseAtk": 406,
+        "secondaryStatValue": "17.9%"
+      },
+      {
+        "level": 70,
+        "baseAtk": 476,
+        "secondaryStatValue": "20%"
+      },
+      {
+        "level": 80,
+        "baseAtk": 547,
+        "secondaryStatValue": "22.1%"
+      },
+      {
+        "level": 90,
+        "baseAtk": 587,
+        "secondaryStatValue": "24.3%"
+      }
+    ],
+    "passiveName": "Blooming Desires",
+    "passiveEffects": [
+      "ATK is increased by 12%. Casting Resonance Skill grants the wielder 12% Basic Attack DMG Bonus for 8s. After the wielder inflicts Tune Concord - Shifting or Tune Rupture - Shifting on a target, they gain 24% Fusion DMG Bonus, and Resonators in the team deal 24% more DMG. Both effects last for 30s. Effects of the same name do not stack.",
+      "ATK is increased by 15%. Casting Resonance Skill grants the wielder 15% Basic Attack DMG Bonus for 8s. After the wielder inflicts Tune Concord - Shifting or Tune Rupture - Shifting on a target, they gain 30% Fusion DMG Bonus, and Resonators in the team deal 30% more DMG. Both effects last for 30s. Effects of the same name do not stack.",
+      "ATK is increased by 18%. Casting Resonance Skill grants the wielder 18% Basic Attack DMG Bonus for 8s. After the wielder inflicts Tune Concord - Shifting or Tune Rupture - Shifting on a target, they gain 36% Fusion DMG Bonus, and Resonators in the team deal 36% more DMG. Both effects last for 30s. Effects of the same name do not stack.",
+      "ATK is increased by 21%. Casting Resonance Skill grants the wielder 21% Basic Attack DMG Bonus for 8s. After the wielder inflicts Tune Concord - Shifting or Tune Rupture - Shifting on a target, they gain 42% Fusion DMG Bonus, and Resonators in the team deal 42% more DMG. Both effects last for 30s. Effects of the same name do not stack.",
+      "ATK is increased by 24%. Casting Resonance Skill grants the wielder 24% Basic Attack DMG Bonus for 8s. After the wielder inflicts Tune Concord - Shifting or Tune Rupture - Shifting on a target, they gain 48% Fusion DMG Bonus, and Resonators in the team deal 48% more DMG. Both effects last for 30s. Effects of the same name do not stack."
+    ],
+    "articleUrl": "https://ww.nanoka.cc/weapon/21050126",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconWeapon/T_IconWeapon21050126_UI.webp"
   },
   {
     "id": "21030064",
@@ -4680,6 +4824,78 @@ export const generatedWeaponCatalog:GeneratedWeaponCatalogEntry[]=[
     ],
     "articleUrl": "https://ww.nanoka.cc/weapon/21050027",
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconWeapon/T_IconWeapon21050036_UI.webp"
+  },
+  {
+    "id": "21010114",
+    "name": "Old Fang",
+    "description": "Sand has long buried the old fang of the young cur.\nIt belonged to Calcharo in his younger days. The inner hilt of the sword bears newly carved words: \"An eye for an eye.\"",
+    "rarity": 4,
+    "type": "Broadblade",
+    "baseAtk": 462,
+    "secondaryStat": "Crit. Rate",
+    "secondaryStatValue": "12.1%",
+    "levelStats": [
+      {
+        "level": 1,
+        "baseAtk": 37,
+        "secondaryStatValue": "2.7%"
+      },
+      {
+        "level": 10,
+        "baseAtk": 65,
+        "secondaryStatValue": "3.7%"
+      },
+      {
+        "level": 20,
+        "baseAtk": 120,
+        "secondaryStatValue": "4.7%"
+      },
+      {
+        "level": 30,
+        "baseAtk": 152,
+        "secondaryStatValue": "5.8%"
+      },
+      {
+        "level": 40,
+        "baseAtk": 207,
+        "secondaryStatValue": "6.8%"
+      },
+      {
+        "level": 50,
+        "baseAtk": 263,
+        "secondaryStatValue": "7.9%"
+      },
+      {
+        "level": 60,
+        "baseAtk": 319,
+        "secondaryStatValue": "8.9%"
+      },
+      {
+        "level": 70,
+        "baseAtk": 375,
+        "secondaryStatValue": "10%"
+      },
+      {
+        "level": 80,
+        "baseAtk": 431,
+        "secondaryStatValue": "11%"
+      },
+      {
+        "level": 90,
+        "baseAtk": 462,
+        "secondaryStatValue": "12.1%"
+      }
+    ],
+    "passiveName": "Bone Grip",
+    "passiveEffects": [
+      "Grants 12% Resonance Liberation DMG Bonus.\nWhen Calcharo is the wielder:\n- After he deals Resonance Liberation DMG, his Resonance Liberation Crit. DMG is increased by 12% for 30s, triggered <SapTag=3>1</SapTag> {Cus:Sap,S=time P=times SapTag=3} every 0.5s, stacking up to 3 times.\n- While in the Lawless Zone, Calcharo's Crit. Rate is increased by 100%.",
+      "Grants 15% Resonance Liberation DMG Bonus.\nWhen Calcharo is the wielder:\n- After he deals Resonance Liberation DMG, his Resonance Liberation Crit. DMG is increased by 15% for 30s, triggered <SapTag=3>1</SapTag> {Cus:Sap,S=time P=times SapTag=3} every 0.5s, stacking up to 3 times.\n- While in the Lawless Zone, Calcharo's Crit. Rate is increased by 100%.",
+      "Grants 18% Resonance Liberation DMG Bonus.\nWhen Calcharo is the wielder:\n- After he deals Resonance Liberation DMG, his Resonance Liberation Crit. DMG is increased by 18% for 30s, triggered <SapTag=3>1</SapTag> {Cus:Sap,S=time P=times SapTag=3} every 0.5s, stacking up to 3 times.\n- While in the Lawless Zone, Calcharo's Crit. Rate is increased by 100%.",
+      "Grants 21% Resonance Liberation DMG Bonus.\nWhen Calcharo is the wielder:\n- After he deals Resonance Liberation DMG, his Resonance Liberation Crit. DMG is increased by 21% for 30s, triggered <SapTag=3>1</SapTag> {Cus:Sap,S=time P=times SapTag=3} every 0.5s, stacking up to 3 times.\n- While in the Lawless Zone, Calcharo's Crit. Rate is increased by 100%.",
+      "Grants 24% Resonance Liberation DMG Bonus.\nWhen Calcharo is the wielder:\n- After he deals Resonance Liberation DMG, his Resonance Liberation Crit. DMG is increased by 24% for 30s, triggered <SapTag=3>1</SapTag> {Cus:Sap,S=time P=times SapTag=3} every 0.5s, stacking up to 3 times.\n- While in the Lawless Zone, Calcharo's Crit. Rate is increased by 100%."
+    ],
+    "articleUrl": "https://ww.nanoka.cc/weapon/21010114",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconWeapon/T_IconWeapon21010114_UI.webp"
   },
   {
     "id": "21010023",

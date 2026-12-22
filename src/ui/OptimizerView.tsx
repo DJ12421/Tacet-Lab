@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { echoCatalog, GAME_DATA_VERSION, sonataCatalog, statLabels } from '../game-data'
-import { pendingMechanics } from '../game-data/review-status.generated'
 import { createTheorycraftBuild } from '../domain/loadouts'
 import { db } from '../storage/database'
 import { setEquippedEchoIds } from '../storage/loadouts'
@@ -155,11 +154,6 @@ export function OptimizerView({
   const currentScenario = useMemo(() => build && runtime
     ? withEquipmentBuffs(scenario, build.id, runtime.weapon, currentEchoes, disabledEquipmentBuffKeys) : scenario,
   [build, currentEchoes, disabledEquipmentBuffKeys, runtime, scenario])
-  const pendingSources = [
-    resonator?.id && pendingMechanics.character?.[resonator.id]?.length ? resonator.name : '',
-    runtime?.weapon.catalogId && pendingMechanics.weapon?.[runtime.weapon.catalogId]?.length ? weapon?.name ?? 'Weapon' : '',
-    echoCatalog.find((entry) => entry.name === currentEchoes[0]?.name && entry.id && pendingMechanics.echo?.[entry.id]?.length)?.name ?? ''
-  ].filter(Boolean)
   const targets = [...(rotation ? [
     ...(memberHasRotationAction(rotation.model, rotation.memberSlot) ? [{ id: TEAM_ROTATION_TARGET_ID, label: 'Rotation', group: 'Team' }] : []),
     ...(rotation.input.team.loop && memberHasRotationAction(rotation.model, rotation.memberSlot, TEAM_LOOP_TARGET_ID) ? [{ id: TEAM_LOOP_TARGET_ID, label: 'Loop', group: 'Team' }] : [])
@@ -496,7 +490,6 @@ export function OptimizerView({
     {!profileReady && <Panel className="searching" role="status" aria-label="Loading optimizer profile"><TacetMark/><p>Your saved filters stay on this device. Search results are only kept for the current session.</p></Panel>}
     {error && <div className="notice error">{error}</div>}
     {rotation && !memberHasRotationAction(rotation.model, rotation.memberSlot) && <div className="notice">Add an action for this character to optimize team rotation damage. Individual damage targets are still available.</div>}
-    {pendingSources.length > 0 && <div className="notice">TBA mechanics for {pendingSources.join(', ')} are omitted from calculated scores.</div>}
     {message && <div className="notice success">{message}</div>}
     {running && <Panel className="optimizer-progress-panel">
       <header><div><span className="eyebrow">Background search</span><h3>{profile.searchMode === 'exact' ? 'Testing the exact search space' : 'Testing the capped search space'}</h3></div><b>{progressPercent.toFixed(2)}%</b></header>

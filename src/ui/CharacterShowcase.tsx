@@ -5,7 +5,6 @@ import { createPortal } from 'react-dom'
 import { toCanvas, toPng } from 'html-to-image'
 import { embedCardMetadata, type CardMetadata } from '../scanner/card-metadata'
 import { baseTuneBreakBoost, characterCatalog, echoCatalog, sonataNames, statLabels, weaponCatalog, type CharacterCatalogEntry, type WeaponCatalogEntry } from '../game-data'
-import { pendingMechanics } from '../game-data/review-status.generated'
 import { characterSubstatScoreKeys } from '../game-data/character-substat-preferences'
 import { generatedSonataIconSources } from '../game-data/sonatas.generated'
 import { effectiveSubStats, mainStatKeysByCost } from '../game-data/echo-main-stats'
@@ -480,11 +479,6 @@ export function CharacterShowcase({ character, characters, catalog, weapons, ech
   const runtimeWeapons = useMemo(() => resolvedLoadout.weapon && !weapons.some((entry) => entry.id === resolvedLoadout.weapon?.id) ? [...weapons, resolvedLoadout.weapon] : weapons, [resolvedLoadout.weapon, weapons])
   const runtimeEchoes = useMemo(() => resolvedLoadout.echoes.some((entry) => !echoes.some((owned) => owned.id === entry.id)) ? [...echoes, ...resolvedLoadout.echoes] : echoes, [echoes, resolvedLoadout.echoes])
   const model = useMemo(() => resolveCharacterShowcaseModel({ character, catalog, weapons: runtimeWeapons, echoes: runtimeEchoes, builds: resolvedLoadout.build ? [resolvedLoadout.build] : [] }), [catalog, character, resolvedLoadout.build, runtimeEchoes, runtimeWeapons])
-  const tbaSources = [
-    pendingMechanics.character?.[catalog.id]?.length ? catalog.name : '',
-    resolvedLoadout.weapon?.catalogId && pendingMechanics.weapon?.[resolvedLoadout.weapon.catalogId]?.length ? 'weapon passive' : '',
-    echoCatalog.find((entry) => entry.name === resolvedLoadout.echoes[0]?.name && entry.id && pendingMechanics.echo?.[entry.id]?.length)?.name ?? ''
-  ].filter(Boolean)
   const customSubstatWeights = settings.characterSubstatWeights[catalog.id]
   const recommendedSubstatProfile = useMemo(() => resolveCharacterSubstatProfile(catalog), [catalog])
   const characterSubstatProfile = useMemo(() => resolveCharacterSubstatProfile(catalog, customSubstatWeights), [catalog, customSubstatWeights])
@@ -672,7 +666,6 @@ export function CharacterShowcase({ character, characters, catalog, weapons, ech
     {exportMessage && <div className={`cs-export-message ${exportMessage.startsWith('Image export failed') ? 'is-error' : ''}`} role="status">{exportMessage}</div>}
     {loadoutError && <div className="notice error" role="alert">{loadoutError}</div>}
     {echoMoveError && <div className="notice error" role="alert">{echoMoveError}</div>}
-    {tbaSources.length > 0 && <div className="notice">TBA mechanics for {tbaSources.join(', ')} are omitted from calculated stats and damage.</div>}
 
     <div className="cs-card-workspace"><CharacterBuildCard
       ref={exportRef}

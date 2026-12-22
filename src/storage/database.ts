@@ -5,6 +5,7 @@ import { generatedWeaponSummaries as weaponCatalog } from '../game-data/weapon-s
 import { effectiveSubStats, maxSubStatsForLevel, normalizeEchoMainStat } from '../game-data/echo-main-stats'
 import type { AccountDocument, AppSettings, Build, Echo, EquippedLoadout, LoadoutSourceRef, OptimizerProfile, OptimizerRun, OwnedCharacter, OwnedWeapon, Team, TeamMember, TheorycraftBuild } from '../domain/types'
 import { createLocalId } from '../domain/id'
+import { isEnemyDefenseLevel } from '../domain/combat/enemy-defense'
 import type { AscensionPlan } from '../domain/resource-calculator'
 import { setEchoSlot, trimEmptyEchoSlots } from '../domain/echo-slots'
 import { clearCharacterArtwork } from './character-art-cache'
@@ -932,6 +933,7 @@ function isTeam(value: unknown) {
     && isFiniteNumber(value.rotationDuration) && value.rotationDuration > 0
     && (value.loop === undefined || (isRecord(value.loop) && isFiniteNumber(value.loop.start) && isFiniteNumber(value.loop.end) && value.loop.start >= 0 && value.loop.start < value.loop.end && value.loop.end <= value.rotationDuration))
     && isFiniteNumber(value.enemy.level) && value.enemy.level >= 1
+    && (value.enemy.defenseLevel === undefined || isEnemyDefenseLevel(value.enemy.defenseLevel))
     && isFiniteNumber(value.enemy.resistance) && value.enemy.resistance >= -100 && value.enemy.resistance <= 100
     && isFiniteNumber(value.enemy.damageReduction) && value.enemy.damageReduction >= 0 && value.enemy.damageReduction <= 100
     && Array.isArray(value.actions) && value.actions.every((action) => isRecord(action) && typeof action.id === 'string'

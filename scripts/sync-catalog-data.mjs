@@ -1,10 +1,17 @@
-import { writeFile } from 'node:fs/promises'
-const version='3.8',base=`https://static.nanoka.cc/ww/${version}`
+import { readFile, writeFile } from 'node:fs/promises'
+import { catalogVersion } from './patch-version.mjs'
+const version=await catalogVersion(process.argv[2]),base=`https://static.nanoka.cc/ww/${version}`
+const characterCatalogPath='src/game-data/characters.generated.ts'
+const priorCatalog=await readFile(characterCatalogPath,'utf8')
+const priorCatalogMarker='export const generatedCharacterCatalog:GeneratedCharacterCatalogEntry[]='
+const priorCatalogIndex=priorCatalog.indexOf(priorCatalogMarker)
+if(priorCatalogIndex===-1)throw Error('Could not read the existing character catalog')
+const priorTitleCards=new Map(JSON.parse(priorCatalog.slice(priorCatalogIndex+priorCatalogMarker.length)).map(c=>[c.id,c.titleCardSourceUrl]))
 const encoreBase='https://api-v2.encore.moe/api/en'
 const sources={characters:`${base}/character.json`,weapons:`${base}/weapon.json`,echoes:`${base}/echo.json`,titles:`${encoreBase}/title`}
 const names=['','Freezing Frost','Molten Rift','Void Thunder','Sierra Gale','Celestial Light','Havoc Eclipse','Rejuvenating Glow','Moonlit Clouds','Lingering Tunes','Frosty Resolve','Eternal Radiance','Midnight Veil','Empyrean Anthem','Tidebreaking Courage',,'Gusts of Welkin','Windward Pilgrimage','Flaming Clawprint','Dream of the Lost','Crown of Valor','Law of Harmony',"Flamewing's Shadow",'Thread of Severed Fate','Pact of Neonlight Leap','Halo of Starry Radiance','Rite of Gilded Revelation','Trailblazing Star','Chromatic Foam','Sound of True Name','Wishes of Quiet Snowfall','Reel of Spliced Memories','Shadow of Shattered Dreams','Song of Feathered Trace',"Heart of Evil's Purge",'Lamp of Nether Road','Heart of Sworn Vigil','Flash of Electric Reflection','Flower of Tinged Yearning']
 const load=async(source,attempt=0)=>{
-  try{const response=await fetch(source);if(!response.ok)throw Error(`catalog source ${response.status}: ${source}`);return response.json()}
+  try{const response=await fetch(source,{signal:AbortSignal.timeout(30000)});if(!response.ok)throw Error(`catalog source ${response.status}: ${source}`);return await response.json()}
   catch(error){if(attempt>=2)throw error;await new Promise(resolve=>setTimeout(resolve,400*(attempt+1)));return load(source,attempt+1)}
 }
 const mapLimit=async(items,limit,mapper)=>{
@@ -34,10 +41,12 @@ const encoreLuckdraws={
 const sonataIconFallbackBase='https://wuthering.gg/images/iconelement'
 const sonataAsset=async path=>{
   const primary=asset(path)
-  if((await fetch(primary,{method:'HEAD'})).ok)return primary
+  if((await fetch(primary,{method:'HEAD',signal:AbortSignal.timeout(30000)})).ok)return primary
   const filename=path.split('/').at(-1)?.split('.')[0]
   const fallback=`${sonataIconFallbackBase}/${filename}.png`
-  if((await fetch(fallback,{method:'HEAD'})).ok)return fallback
+  if((await fetch(fallback,{method:'HEAD',signal:AbortSignal.timeout(30000)})).ok)return fallback
+  const encore=`https://api-v2.encore.moe/resource/Data${path.split('.')[0]}.webp`
+  if((await fetch(encore,{method:'HEAD',signal:AbortSignal.timeout(30000)})).ok)return encore
   throw Error(`Missing Sonata icon: ${path}`)
 }
 const elements=['','Glacio','Fusion','Electro','Aero','Spectro','Havoc']
@@ -56,7 +65,7 @@ const titleCardAsset=(image,fallback)=>{
 }
 const titleCardByCharacter=new Map(titleDetails.flatMap(title=>{
   const owner=title.HonorDescription?.match(/^Fully activate (.+?)(?:'s|’s) Resonance Chain$/i)?.[1]
-  return owner&&title.Image?[[owner,titleCardAsset(title.Image,title.TitleBgIcon)]]:[]
+  return owner?[[owner,title]]:[]
 }))
 const combatType=(skillType,name='')=>{
   if(/Outro Skill DMG/i.test(name))return 'outro'
@@ -229,7 +238,10 @@ const characters=Object.entries(rawCharacters).map(([id,c])=>{
     ? `https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/UiLuckdraw/Spine/Character/${encoreLuckdraw}`
     : luckdrawId?`https://static.nanoka.cc/assets/ww/luckdraw/${luckdrawId}/${luckdrawId}`:formationSpineBaseUrl
   const roles=Object.values(detail?.tag??{}).map(tag=>tag.name).filter(Boolean)
-  return {id,name:c.en,title:detail?.chara_info?.talent_name??c.nickname??c.en,nickname:c.nickname,description:c.desc.replace(/<[^>]+>/g,''),rarity:c.rank,element:elements[c.element]??'Unknown',weaponType:weaponTypes[c.weapon]??'Unknown',role:roles[0]??'Resonator',roles,gender,baseStats:{hp:maxStats.hp,atk:maxStats.atk,def:maxStats.def,critRate:5,critDamage:150},levelStats,skillIcons,skillTreeExtras,sequenceIcons,skillInputGuide,flatSkillValues,attacks,articleUrl:`https://ww.nanoka.cc/character/${id}`,iconSourceUrl:asset(c.icon),portraitSourceUrl:asset(detail?.background??detail?.background_stand??c.icon),titleCardSourceUrl:titleCardByCharacter.get(c.en)??'',spineSkeletonSourceUrl:spineBaseUrl?`${spineBaseUrl}.skel`:'',spineAtlasSourceUrl:spineBaseUrl?`${spineBaseUrl}.atlas`:''}
+  const title=titleCardByCharacter.get(c.en)
+  // Encore can omit its composite image even when the card background is available.
+  const titleCardSourceUrl=titleCardAsset(title?.Image,title?.TitleBgIcon)||priorTitleCards.get(id)||title?.TitleBgIcon||''
+  return {id,name:c.en,title:detail?.chara_info?.talent_name??c.nickname??c.en,nickname:c.nickname,description:c.desc.replace(/<[^>]+>/g,''),rarity:c.rank,element:elements[c.element]??'Unknown',weaponType:weaponTypes[c.weapon]??'Unknown',role:roles[0]??'Resonator',roles,gender,baseStats:{hp:maxStats.hp,atk:maxStats.atk,def:maxStats.def,critRate:5,critDamage:150},levelStats,skillIcons,skillTreeExtras,sequenceIcons,skillInputGuide,flatSkillValues,attacks,articleUrl:`https://ww.nanoka.cc/character/${id}`,iconSourceUrl:asset(c.icon),portraitSourceUrl:asset(detail?.background??detail?.background_stand??c.icon),titleCardSourceUrl,spineSkeletonSourceUrl:spineBaseUrl?`${spineBaseUrl}.skel`:'',spineAtlasSourceUrl:spineBaseUrl?`${spineBaseUrl}.atlas`:''}
 }).sort((a,b)=>a.name.localeCompare(b.name))
 const weaponEntries=Object.entries(rawWeapons).filter(([,weapon])=>!/^Projection(?:\s*[-:]|\b)/i.test(weapon.en))
 const weaponDetails=await mapLimit(weaponEntries.map(([id])=>id),8,async id=>[id,await load(`${base}/en/weapon/${id}.json`)])
@@ -257,17 +269,23 @@ const weapons=weaponEntries.map(([id,w])=>{
 const additionalEchoSonataGroups={6000085:[1,2,3,4,5,6]}
 const echoDetails=await mapLimit(Object.keys(rawEchoes),8,async id=>[id,await load(`${base}/en/echo/${id}.json`)])
 const echoDetailById=new Map(echoDetails)
+const groupById=new Map()
+for(const [echoId,echo] of Object.entries(rawEchoes)){
+  for(const groupId of echo.group){
+    if(groupById.has(groupId))continue
+    const detail=echoDetailById.get(echoId)?.group?.[groupId]
+    if(detail?.name&&detail.icon&&Object.keys(detail.set??{}).length)groupById.set(groupId,detail)
+  }
+}
+for(const [id,group] of groupById)names[id]??=group.name
 const echoes=Object.entries(rawEchoes).map(([id,e])=>{
   const skill=echoDetailById.get(id)?.skill
   const maxSkillParams=skill?.param?.at(-1)??[]
   return {id,name:e.en,cost:e.intensity===0?1:e.intensity===1?3:4,sonatas:[...new Set([...e.group,...(additionalEchoSonataGroups[id]??[])])].map(g=>names[g]),rarities:e.rank,intensity:e.intensity,skillDescription:formatEffect(skill?.desc,maxSkillParams),articleUrl:`https://ww.nanoka.cc/echo/${id}`,iconPath:e.icon,iconSourceUrl:asset(e.icon)}
 }).sort((a,b)=>a.name.localeCompare(b.name))
 if(echoes.length<170||echoes.some(e=>e.sonatas.includes(undefined)))throw Error('Incomplete catalog source data')
-const representativeEchoByGroup=new Map()
-for(const [echoId,echo] of Object.entries(rawEchoes))for(const groupId of echo.group)if(!representativeEchoByGroup.has(groupId))representativeEchoByGroup.set(groupId,echoId)
-const groupDetails=[...representativeEchoByGroup.entries()].map(([groupId,echoId])=>[groupId,echoDetailById.get(echoId)?.group?.[groupId]])
-const groupById=new Map(groupDetails)
 const sonatas=names.flatMap((name,id)=>name?[{id:String(id),name,echoCount:echoes.filter(e=>e.sonatas.includes(name)).length,effects:Object.entries(groupById.get(id)?.set??{}).map(([pieces,effect])=>({pieces:Number(pieces),description:formatEffect(effect.desc,effect.param)})).sort((a,b)=>a.pieces-b.pieces)}]:[])
+if(sonatas.some(sonata=>!sonata.effects.length))throw Error('Missing Sonata effects in catalog source')
 const sonataIconSources=Object.fromEntries(await mapLimit(sonatas,8,async sonata=>{
   const icon=groupById.get(Number(sonata.id))?.icon
   return [sonata.name,icon?await sonataAsset(icon):'']
@@ -295,7 +313,7 @@ const characterSummaries=characters.map(({id,name,title,nickname,rarity,element,
 const weaponSummaries=weapons.map(({id,name,rarity,type,baseAtk,secondaryStat,secondaryStatValue,articleUrl,iconSourceUrl})=>({id,name,rarity,type,baseAtk,secondaryStat,secondaryStatValue,articleUrl,iconSourceUrl}))
 await Promise.all([
   writeFile('src/game-data/catalog-types.generated.ts',types),
-  writeFile('src/game-data/characters.generated.ts',`${header}import type { GeneratedCharacterCatalogEntry } from './catalog-types.generated'\nexport const generatedCharacterCatalog:GeneratedCharacterCatalogEntry[]=${JSON.stringify(characters,null,2)}\n`),
+  writeFile(characterCatalogPath,`${header}import type { GeneratedCharacterCatalogEntry } from './catalog-types.generated'\n${priorCatalogMarker}${JSON.stringify(characters,null,2)}\n`),
   writeFile('src/game-data/character-summaries.generated.ts',`${header}import type { GeneratedCharacterSummary } from './catalog-types.generated'\nexport const generatedCharacterSummaries:GeneratedCharacterSummary[]=${JSON.stringify(characterSummaries,null,2)}\n`),
   writeFile('src/game-data/weapons.generated.ts',`${header}import type { GeneratedWeaponCatalogEntry } from './catalog-types.generated'\nexport const generatedWeaponCatalog:GeneratedWeaponCatalogEntry[]=${JSON.stringify(weapons,null,2)}\n`),
   writeFile('src/game-data/weapon-summaries.generated.ts',`${header}import type { GeneratedWeaponSummary } from './catalog-types.generated'\nexport const generatedWeaponSummaries:GeneratedWeaponSummary[]=${JSON.stringify(weaponSummaries,null,2)}\n`),

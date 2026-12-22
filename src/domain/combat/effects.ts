@@ -253,6 +253,7 @@ export function resolveEffects(registry: MechanicsRegistry, request: ActionReque
   }
   const appliedIds = new Set<string>()
   const exclusiveGroups = new Map<string, string>()
+  const appliedNonStackingGroups = new Set<string>()
   let defenseReduction = 0
   let damageTakenReduction = 0
   let defenseIgnore = 0
@@ -262,10 +263,12 @@ export function resolveEffects(registry: MechanicsRegistry, request: ActionReque
 
   for (const { effect, provider, eligible } of candidates) {
     reviewed(effect.sourceId, effect.reviewFingerprint, request.actorId, request.actionId)
-    if (!eligible || !matchesFilter(effect.filter, effectiveAction)) continue
+    if (!eligible || (effect.requiredCharacterId && effect.requiredCharacterId !== provider.character.id) || !matchesFilter(effect.filter, effectiveAction)) continue
     const matchingOperations = effect.operations.filter((operation) => {
       const recipient = operation.recipient ?? effect.recipient ?? 'self'
-      return (recipient === 'team' || recipient === 'next' || provider.memberId === request.actorId) && (operation.kind === 'override-damage-type' ? matchesFilter(operation.filter, action) : matchesOperation(effect, operation, effectiveAction))
+      const isProvider = provider.memberId === request.actorId
+      const targetsActor = recipient === 'team' || recipient === 'next' || (recipient === 'ally' ? !isProvider : isProvider)
+      return targetsActor && (operation.kind === 'override-damage-type' ? matchesFilter(operation.filter, action) : matchesOperation(effect, operation, effectiveAction))
     })
     const payloadEligible = provider.memberId === request.actorId && Boolean(effect.triggeredActions?.length || effect.actionUseAdjustments?.length)
     if (matchingOperations.length === 0 && !payloadEligible) continue
@@ -273,6 +276,13 @@ export function resolveEffects(registry: MechanicsRegistry, request: ActionReque
     if (factor === 0) continue
     const operations = matchingOperations.filter((operation) => operation.minimumActivation === undefined || factor >= operation.minimumActivation)
     if (operations.length === 0 && !payloadEligible) continue
+    if (effect.nonStackingGroup) {
+      const group = effect.nonStackingGroup
+      if (appliedNonStackingGroups.has(group) || candidates.some((other) => other.eligible
+        && other.effect.nonStackingGroup === group && (other.effect.minimumRank ?? 1) > (effect.minimumRank ?? 1)
+        && activationFactor(other.effect, values, request, other.provider) > 0)) continue
+      appliedNonStackingGroups.add(group)
+    }
     if (appliedIds.has(effect.id)) continue
     appliedIds.add(effect.id)
     if (effect.exclusiveGroup) {

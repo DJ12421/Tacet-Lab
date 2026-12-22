@@ -26,6 +26,7 @@ import type {
   TriggeredActionResult
 } from './contract'
 import { EffectResolutionFailure, resolveEffects, type ResolvedEffects } from './effects'
+import { baseDefenseByLevel, defaultEnemyDefenseLevel, isEnemyDefenseLevel } from './enemy-defense'
 import { negativeStatusLevels, negativeStatusMotionValues } from '../../game-data/combat/negative-status'
 import { tuneBreakLevelBases } from '../../game-data/tune-break'
 
@@ -226,7 +227,9 @@ function scalingPower(stats: AggregatedStats, scaling: Readonly<Partial<Record<S
 
 function defenseMultiplier(attackerLevel: number, enemy: EnemyInput, reduction: number, ignore: number) {
   const attackerTerm = 800 + 8 * attackerLevel
-  const enemyTerm = Math.floor((792 + 8 * enemy.level) * (1 - reduction)) * (1 - ignore)
+  const baseDefense = baseDefenseByLevel[enemy.defenseLevel ?? defaultEnemyDefenseLevel]
+  const enemyDefense = baseDefense * (enemy.level + 99) / 100
+  const enemyTerm = Math.floor(enemyDefense * (1 - reduction)) * (1 - ignore)
   const denominator = attackerTerm + enemyTerm
   if (!Number.isFinite(denominator) || denominator === 0) throw new CombatFailure({ code: 'invalid-input', message: 'Defence inputs produce an invalid denominator.' })
   return attackerTerm / denominator
@@ -350,6 +353,7 @@ function calculateDamage(
         { stage: 'defence-multiplier', value: defense, children:[
           { stage:'number:Character level', value:attackerLevel, children:[] },
           { stage:'number:Enemy level', value:enemy.level, children:[] },
+          { stage:'number:Enemy base DEF', value:baseDefenseByLevel[enemy.defenseLevel ?? defaultEnemyDefenseLevel], children:[] },
           { stage:'percent:DEF reduction', value:defenseReduction, children:[
             ...(enemy.defenseReduction ? [{ stage:'percent:Enemy setting', value:enemy.defenseReduction, children:[] }] : []),
             ...(baneReduction ? [{ stage:'percent:Havoc Bane', value:baneReduction, children:[] }] : []),
@@ -454,7 +458,7 @@ function calculateTuneAmp(request: ActionRequest, member: CombatMember, action: 
   const amp = sum(formula.amps, 'Tune AMP')
   if (amp < 0) throw new CombatFailure({ code:'invalid-input', message:'Tune AMP cannot be negative.', sourceId:action.sourceId, actorId:request.actorId, actionId:request.actionId })
   const enemy = request.setup.enemy
-  const defense = defenseMultiplier(member.character.level, enemy, finite(enemy.defenseReduction ?? 0, 'Defence reduction') + effects.defenseReduction + havocBaneReduction(enemy), finite(enemy.defenseIgnore ?? 0, 'Defence ignore') + effects.defenseIgnore)
+  const defense = formula.ignoresDefense ? 1 : defenseMultiplier(member.character.level, enemy, finite(enemy.defenseReduction ?? 0, 'Defence reduction') + effects.defenseReduction + havocBaneReduction(enemy), finite(enemy.defenseIgnore ?? 0, 'Defence ignore') + effects.defenseIgnore)
   const resistance = resistanceMultiplier(finite(enemy.resistance[action.element ?? 'physical'] ?? 0, 'Tune AMP resistance'), finite(enemy.resistanceReduction ?? 0, 'Resistance reduction') + effects.resistanceReduction, finite(enemy.resistanceIgnore ?? 0, 'Resistance ignore') + effects.resistanceIgnore)
   const boost = finite(member.conditionStats?.tuneBreakBoost ?? 0, 'Tune Break Boost') + effects.tuneBreakBoost
   const bonus = Math.max(0, 1 + stats.tuneBreakDamage + sum(effects.damageBonuses, 'Tune Break damage bonus'))
@@ -518,9 +522,9 @@ function calculateSupport(formula: SupportFormula, stats: AggregatedStats, effec
   const power = scalingPower(stats, formula.scaling)
   const motionValueFactor = Math.max(0, 1 + sum(effects.motionValueBonuses, 'Effect motion-value increase'))
   const motionValue = finite(formula.motionValue * motionValueFactor, 'Support motion value')
-  const flatValue = finite(formula.flatValue, 'Support flat value')
+  const flatValue = finite(formula.flatValue * (formula.scalesFlat ? motionValueFactor : 1), 'Support flat value')
   if (motionValue < 0 || flatValue < 0) throw new CombatFailure({ code: 'invalid-input', message: 'Support motion and flat values cannot be negative.' })
-  const nativeBonus = formula.kind === 'healing' ? stats.healingBonus : stats.shieldBonus
+  const nativeBonus = formula.ignoresNativeBonus ? 0 : formula.kind === 'healing' ? stats.healingBonus : stats.shieldBonus
   const bonusFactor = Math.max(0, 1 + nativeBonus + sum(formula.bonuses, 'Support bonus'))
   const rawValue = finite((power * motionValue + flatValue) * bonusFactor, 'Support value')
   const value = gameplayFloor(rawValue)
@@ -599,6 +603,9 @@ function calculateAction(registry: MechanicsRegistry, request: ActionRequest): C
     if (request.setup.dataVersion !== registry.dataVersion) throw new CombatFailure({ code: 'stale-data', message: `Expected data version ${registry.dataVersion}, received ${request.setup.dataVersion}.`, actorId: request.actorId, actionId: request.actionId })
     if (request.resultMode !== 'normal' && request.resultMode !== 'critical' && request.resultMode !== 'expected') throw new CombatFailure({ code: 'invalid-input', message: `Unknown result mode ${String(request.resultMode)}.`, actorId: request.actorId, actionId: request.actionId })
     positiveInteger(request.setup.enemy.level, 'Enemy level')
+    if (request.setup.enemy.defenseLevel !== undefined && !isEnemyDefenseLevel(request.setup.enemy.defenseLevel)) {
+      throw new CombatFailure({ code:'invalid-input', message:'Enemy Defense Level must be 1, 2, or 3.', actorId:request.actorId, actionId:request.actionId })
+    }
     finite(request.setup.enemy.damageReduction, 'Enemy damage reduction')
     const members = request.setup.members.filter((member) => member.memberId === request.actorId)
     if (members.length !== 1) throw new CombatFailure({ code: 'invalid-input', message: `Actor ${request.actorId} must identify exactly one member.`, actorId: request.actorId, actionId: request.actionId })

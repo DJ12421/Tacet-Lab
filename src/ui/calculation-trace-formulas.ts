@@ -11,6 +11,18 @@ const value = (trace?: CalculationTrace) => format(number(trace))
 const factor = (trace?: CalculationTrace) => percent(number(trace))
 const line = (label: string, result: string, expression: string): TraceFormulaLine => ({ label, result, expression })
 
+export function enemyDefenseExpression(defense: CalculationTrace): string | undefined {
+  const characterLevel = find(defense, 'number:Character level')
+  const enemyLevel = find(defense, 'number:Enemy level')
+  if (!characterLevel || !enemyLevel) return undefined
+  const attacker = `(800 + 8 × ${value(characterLevel)})`
+  const baseDefense = find(defense, 'number:Enemy base DEF')
+  const enemy = baseDefense ? `(${value(baseDefense)} × (99 + ${value(enemyLevel)}) ÷ 100)` : `(792 + 8 × ${value(enemyLevel)})`
+  const reduction = factor(find(defense, 'percent:DEF reduction'))
+  const ignore = factor(find(defense, 'percent:DEF ignore'))
+  return `${attacker} ÷ (${attacker} + floor(${enemy} × (100% − ${reduction})) × (100% − ${ignore}))`
+}
+
 export function traceFormulaLines(trace: CalculationTrace): TraceFormulaLine[] | null {
   const mode = find(trace, 'result-mode')?.value
   if (trace.stage !== 'rotation' && mode !== 'normal' && mode !== 'critical' && mode !== 'expected') return null
@@ -62,11 +74,8 @@ export function traceFormulaLines(trace: CalculationTrace): TraceFormulaLine[] |
     lines.push(line('Special multiplier', factor(special), special.children.length ? `100% × ${special.children.map((source) => `max(0, 100% + ${factor(source)})`).join(' × ')}` : '100%'))
     lines.push(line('Enemy DMG reduction', factor(reduction), `max(0, 100% − ${factor(reduction.children[0])})`))
 
-    const characterLevel = find(defense, 'number:Character level')
-    const enemyLevel = find(defense, 'number:Enemy level')
-    const defReduction = find(defense, 'percent:DEF reduction')
-    const defIgnore = find(defense, 'percent:DEF ignore')
-    if (characterLevel && enemyLevel) lines.push(line('Defense multiplier', factor(defense), `(800 + 8 × ${value(characterLevel)}) ÷ ((800 + 8 × ${value(characterLevel)}) + floor((792 + 8 × ${value(enemyLevel)}) × (100% − ${factor(defReduction)})) × (100% − ${factor(defIgnore)}))`))
+    const defenseExpression = enemyDefenseExpression(defense)
+    if (defenseExpression) lines.push(line('Defense multiplier', factor(defense), defenseExpression))
 
     const baseRes = resistance.children[0]
     const resReduction = find(resistance, 'percent:RES reduction')

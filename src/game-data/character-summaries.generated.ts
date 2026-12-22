@@ -30,6 +30,20 @@ export const generatedCharacterSummaries:GeneratedCharacterSummary[]=[
     "portraitSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconRolePile/T_IconRole_Pile_Aimisi_UI.webp"
   },
   {
+    "id": "1213",
+    "name": "Anna",
+    "title": "Crimson Ravine",
+    "nickname": "",
+    "rarity": 5,
+    "element": "Fusion",
+    "weaponType": "Rectifier",
+    "role": "Concerto Efficiency",
+    "gender": "female",
+    "articleUrl": "https://ww.nanoka.cc/character/1213",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_78_UI.webp",
+    "portraitSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconRolePile/T_IconRole_Pile_Anna_UI.webp"
+  },
+  {
     "id": "1306",
     "name": "Augusta",
     "title": "Magnetism Before Light",
@@ -392,6 +406,20 @@ export const generatedCharacterSummaries:GeneratedCharacterSummary[]=[
     "articleUrl": "https://ww.nanoka.cc/character/1104",
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_14_UI.webp",
     "portraitSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconRolePile/T_IconRole_Pile_lingyang_UI.webp"
+  },
+  {
+    "id": "1513",
+    "name": "Lucielle",
+    "title": "Tacetite Shaping",
+    "nickname": "",
+    "rarity": 5,
+    "element": "Spectro",
+    "weaponType": "Pistols",
+    "role": "Support and Healer",
+    "gender": "female",
+    "articleUrl": "https://ww.nanoka.cc/character/1513",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_79_UI.webp",
+    "portraitSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconRolePile/T_IconRole_Pile_LuXiEr_UI.webp"
   },
   {
     "id": "1109",

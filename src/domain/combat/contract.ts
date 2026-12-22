@@ -81,6 +81,7 @@ export interface TuneBreakFormula {
 export interface TuneAmpFormula {
   kind: 'tune-amp'
   amps: readonly number[]
+  ignoresDefense?: boolean
 }
 
 export type NegativeStatus = 'spectro-frazzle' | 'aero-erosion' | 'fusion-burst' | 'electro-flare' | 'glacio-chafe'
@@ -96,6 +97,8 @@ export interface SupportFormula {
   motionValue: number
   flatValue: number
   bonuses?: readonly number[]
+  ignoresNativeBonus?: boolean
+  scalesFlat?: boolean
 }
 
 export interface UnsupportedFormula {
@@ -147,7 +150,7 @@ export type EffectOperation = (
   | { kind: 'reduce-resistance'; value: number }
   | { kind: 'ignore-resistance'; value: number }
   | { kind: 'override-crit'; mode: 'never' | 'always' }
-) & { filter?: EffectFilter; stacking?: 'once' | 'per-stack'; recipient?: 'self' | 'next' | 'team'; minimumActivation?: number; maximumValue?: number }
+) & { filter?: EffectFilter; stacking?: 'once' | 'per-stack'; recipient?: 'self' | 'next' | 'team' | 'ally'; minimumActivation?: number; maximumValue?: number }
 
 export interface TriggeredActionMechanics {
   id: string
@@ -187,6 +190,9 @@ export interface EffectMechanics {
   actionUseAdjustments?: readonly ActionUseAdjustment[]
   filter?: EffectFilter
   exclusiveGroup?: string
+  nonStackingGroup?: string
+  requiredCharacterId?: string
+  manualActivation?: boolean
   minimumSequence?: number
   maximumSequence?: number
   minimumRank?: number
@@ -316,6 +322,7 @@ export interface CombatMember {
 
 export interface EnemyInput {
   level: number
+  defenseLevel?: import('./enemy-defense').EnemyDefenseLevel
   cost?: 1 | 3 | 4
   statusStacks?: Readonly<Partial<Record<NegativeStatus, number>>>
   electroRageStacks?: number

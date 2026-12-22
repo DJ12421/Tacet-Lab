@@ -232,7 +232,9 @@ The baseline formula is:
 ```text
 attacker term = 800 + 8 * attacker level
 
-enemy defence term = floor((792 + 8 * enemy level)
+enemy defence at level = base enemy DEF * (99 + enemy level) / 100
+
+enemy defence term = floor(enemy defence at level
   * (1 - total defence reduction))
   * (1 - total defence ignore)
 
@@ -244,6 +246,10 @@ Defence reduction and defence ignore remain separate additive buckets. The two
 resulting bucket totals reduce enemy defence as separate multiplicative factors.
 The formula does not add an extra clamp to individual contributions or to the
 resulting enemy defence term.
+
+Enemy Defense Levels 1, 2, and 3 use base DEF 0, 800, and 1600. Level 2 is
+the default and yields the original `792 + 8 * enemy level` term. Actions
+that ignore all DEF use a defence multiplier of 1.
 
 | Rule | Status | Decision |
 | --- | --- | --- |

@@ -122,6 +122,27 @@ function valueOf(result: CalculationOutcome<ActionResult>) {
 }
 
 describe('combat Step 3 public interface fixtures', () => {
+  it('uses the enemy Defense Level for damage and keeps Tune Concord independent of DEF', () => {
+    const actions: ActionMechanics[] = [
+      damageAction('hit', { kind:'damage', scaling:{ atk:1 }, hits:[1], canCrit:false }),
+      damageAction('concord', { kind:'damage', scaling:{ atk:1 }, hits:[1], canCrit:false }, {
+        damageType:'tune-break', formula:{ kind:'tune-amp', amps:[1], ignoresDefense:true }
+      })
+    ]
+    const level100 = { level:100, cost:4 } as const
+    const low = fixture({ actions, enemy:{ ...level100, defenseLevel:1 } })
+    const standard = fixture({ actions, enemy:level100 })
+    const high = fixture({ actions, enemy:{ ...level100, defenseLevel:3 } })
+    const highWithIgnore = fixture({ actions, enemy:{ ...level100, defenseLevel:3, defenseIgnore:.5 } })
+
+    // At Lv. 100 the enemy DEF is 0, 1592, or 3184, against an attacker term of 1520.
+    expect(valueOf(low.calculate()).selected).toBe(1000)
+    expect(valueOf(standard.calculate()).selected).toBe(488)
+    expect(valueOf(high.calculate()).selected).toBe(323)
+    expect(valueOf(highWithIgnore.calculate()).selected).toBe(488)
+    expect(valueOf(high.calculate('concord')).selected).toBe(valueOf(low.calculate('concord')).selected)
+  })
+
   it('resolves a reviewed main Echo formula by rarity and applies its flat damage', () => {
     const context = fixture({ echoes:[{ stat:'atk', mode:'flat', value:0 }], mainEchoId:'echo-0' })
     context.registry.echoes = {

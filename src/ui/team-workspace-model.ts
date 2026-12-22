@@ -11,7 +11,6 @@ import {
 } from '../game-data'
 import { generatedSonataIconSources } from '../game-data/sonatas.generated'
 import { applicableTeamStatusEffects, negativeStatusActions } from '../game-data/combat/negative-status'
-import { pendingMechanics } from '../game-data/review-status.generated'
 import { mechanicsRegistry } from '../game-data/combat/registry'
 import { importedAbilityForAction } from '../game-data/combat/imported-actions'
 import { resolveRotationActionId } from '../game-data/combat/rotation-action-mapping'
@@ -296,13 +295,6 @@ export function resolveTeamWorkspace(input: TeamWorkspaceInput): TeamWorkspaceMo
       ? resolveCharacterShowcaseModel({ character, catalog, weapons: runtimeOwnedWeapons, echoes: runtimeEchoes, builds: [comparison.build] }) : undefined
     const attacks = catalog && character ? attackModels(catalog, character, resolved?.echoes ?? []) : []
     const warnings: string[] = [...(resolved?.warnings ?? [])]
-    const characterPending = catalog ? pendingMechanics.character?.[catalog.id] : undefined
-    if (characterPending?.length) warnings.push(`TBA: ${catalog!.name} ${characterPending.join(', ')} mechanics are not included in calculations.`)
-    const weaponPending = resolved?.weapon ? pendingMechanics.weapon?.[resolved.weapon.catalogId] : undefined
-    if (weaponPending?.length) warnings.push('TBA: equipped weapon passive mechanics are not included in calculations.')
-    const mainEcho = echoCatalog.find((entry) => entry.name === resolved?.echoes[0]?.name)
-    const echoPending = mainEcho?.id ? pendingMechanics.echo?.[mainEcho.id] : undefined
-    if (echoPending?.length) warnings.push(`TBA: ${mainEcho!.name} ${echoPending.join(', ')} mechanics are not included in calculations.`)
     if (!build) warnings.push('No build assigned to this slot.')
     else {
       if (!catalog || !character) warnings.push('Owned character or game catalog data is missing.')

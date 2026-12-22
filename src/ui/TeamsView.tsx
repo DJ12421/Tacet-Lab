@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, DragEvent as ReactDragEvent, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { combatEffectDefinitions, formatDamage, resolveCombatTarget, type CombatEffectDefinition } from '../domain/combat/runtime'
+import { baseDefenseByLevel, defaultEnemyDefenseLevel, isEnemyDefenseLevel } from '../domain/combat/enemy-defense'
 import { applicableTeamStatusEffects, negativeStatusActions, negativeStatusMotionValues } from '../game-data/combat/negative-status'
 import { importedCharacterBuffs } from '../game-data/combat/imported-buffs'
 import { resolveCharacterSubstatProfile } from '../domain/character-substat-score'
@@ -21,6 +22,7 @@ import { CharacterSubstatProfileContext, EchoMiniCard, ElementFilterIcon, Filter
 import { Picker as CharacterPicker } from './InventoryCatalogPickers'
 import { CalculatedValue, traceCalculationDetail } from './CalculationDetails'
 import { showcaseStatDetail, sumDetail } from './calculation-detail-model'
+import { enemyDefenseExpression } from './calculation-trace-formulas'
 import { OptimizerView } from './OptimizerView'
 import { BuildsView, TheorycraftEditor } from './BuildsView'
 import { TheorizerWorkspace } from './team-workspace/TheorizerWorkspace'
@@ -623,7 +625,7 @@ function TeamOverview({ model, echoes, builds, characters, weapons, equippedLoad
         <span className="tw-environment-summary">
           <span className="tw-environment-heading"><strong className="tw-environment-title">Combat scenario</strong><small>Enemy &amp; timing</small></span>
           {model.actions.length ? <><b className="rotation">{resultModeLabel} {formatDamage(model.total)}</b><b className="dps">{formatDamage(model.dps)} DPS</b></> : <b className="empty">No rotation yet</b>}
-          <span>Lv. {model.team.enemy.level} enemy · {model.team.enemy.resistance}% RES</span>
+          <span>Lv. {model.team.enemy.level} enemy · DEF Level {model.team.enemy.defenseLevel ?? defaultEnemyDefenseLevel} · {model.team.enemy.resistance}% RES</span>
           <span>{model.team.rotationDuration.toFixed(2)}s window</span>
         </span>
         <i aria-hidden="true">⌄</i>
@@ -633,6 +635,10 @@ function TeamOverview({ model, echoes, builds, characters, weapons, equippedLoad
         <div><span>Rotation DPS</span><CalculatedValue detail={sumDetail('Rotation DPS', model.dps, [{ label: `${resultModeLabel} rotation total`, value: model.total }, { label: 'Rotation duration', value: model.team.rotationDuration }], `${resultModeLabel} rotation ÷ rotation duration`)}><strong>{formatDamage(model.dps)}</strong></CalculatedValue><small>{model.team.rotationDuration.toFixed(2)} second window</small></div>
         {selectedSlot !== undefined && <label><span>Rotation window (s)</span><BoundedNumberInput min={1} max={600} step="any" value={model.team.rotationDuration} onChange={(rotationDuration) => void updateTeam({ rotationDuration, loop: model.team.loop && model.team.loop.start < rotationDuration ? { start: model.team.loop.start, end: Math.min(model.team.loop.end, rotationDuration) } : undefined })}/></label>}
         <label><span>Enemy Cost (Tune Break)</span><select value={model.team.enemy.cost ?? 4} onChange={(event) => void updateTeam({ enemy: { ...model.team.enemy, cost:Number(event.target.value) as 1 | 3 | 4 } })}><option value={1}>1 Cost</option><option value={3}>3 Cost</option><option value={4}>4 Cost</option></select></label>
+        <label><span>Enemy Defense Level</span><select value={model.team.enemy.defenseLevel ?? defaultEnemyDefenseLevel} title={`${baseDefenseByLevel[model.team.enemy.defenseLevel ?? defaultEnemyDefenseLevel].toLocaleString('en-US')} base DEF`} onChange={(event) => {
+          const defenseLevel = Number(event.target.value)
+          if (isEnemyDefenseLevel(defenseLevel)) void updateTeam({ enemy:{ ...model.team.enemy, defenseLevel } })
+        }}>{([1, 2, 3] as const).map((level) => <option value={level} key={level}>Level {level}</option>)}</select></label>
         <label><span>DMG reduction %</span><BoundedNumberInput min={0} max={100} value={model.team.enemy.damageReduction} onChange={(damageReduction) => void updateTeam({ enemy: { ...model.team.enemy, damageReduction } })}/></label>
         <label><span>DEF ignore %</span><BoundedNumberInput min={0} max={100} value={model.team.enemy.defenseIgnore ?? 0} onChange={(defenseIgnore) => void updateTeam({ enemy: { ...model.team.enemy, defenseIgnore } })}/></label>
         <label><span>DEF reduction %</span><BoundedNumberInput min={0} max={100} value={model.team.enemy.defenseReduction ?? 0} onChange={(defenseReduction) => void updateTeam({ enemy: { ...model.team.enemy, defenseReduction } })}/></label>
@@ -1668,10 +1674,6 @@ function CalculationTraceDialog({ selection, onClose }: { selection: TraceSelect
   const baseStat = scalingStat?.children.find((entry) => entry.stage.startsWith('number:Base '))
   const percentStat = scalingStat?.children.find((entry) => entry.stage.startsWith('percent:Total '))
   const flatStat = scalingStat?.children.find((entry) => entry.stage.startsWith('number:Flat '))
-  const characterLevel = traceChild(defense ?? { stage:'', children:[] }, 'number:Character level')?.value
-  const enemyLevel = traceChild(defense ?? { stage:'', children:[] }, 'number:Enemy level')?.value
-  const defenseReduction = traceChild(defense ?? { stage:'', children:[] }, 'percent:DEF reduction')
-  const defenseIgnore = traceChild(defense ?? { stage:'', children:[] }, 'percent:DEF ignore')
   const baseResistance = resistance?.children.find((entry) => entry.stage.startsWith('percent:Base '))
   const resistanceReduction = traceChild(resistance ?? { stage:'', children:[] }, 'percent:RES reduction')
   const resistanceIgnore = traceChild(resistance ?? { stage:'', children:[] }, 'percent:RES ignore')
@@ -1711,7 +1713,7 @@ function CalculationTraceDialog({ selection, onClose }: { selection: TraceSelect
         {vulnerability && <TraceSection title="Total Vulnerability" value={tracePercent(bonusValue(vulnerability))} source={vulnerability}>{vulnerability.children.length ? vulnerability.children.map((entry) => tracePercent(entry.value)).join(' + ') : '0%'}</TraceSection>}
         {finalDamage && <TraceSection title="Total Final DMG" value={tracePercent(bonusValue(finalDamage))} source={finalDamage}>{finalDamage.children.length ? finalDamage.children.map((entry) => tracePercent(entry.value)).join(' + ') : '0%'}</TraceSection>}
         {special && <TraceSection title="Total Special Multiplier" value={tracePercent(bonusValue(special))} source={special}>{special.children.length ? `${special.children.map((entry) => `(1 + ${tracePercent(entry.value)})`).join(' × ')} - 100%` : '0%'}</TraceSection>}
-        {defense && <TraceSection title="Enemy DEF Multiplier" value={tracePercent(defense.value)} source={defense}>{`(800 + 8 × ${traceNumber(characterLevel)}) / ((800 + 8 × ${traceNumber(characterLevel)}) + (792 + 8 × ${traceNumber(enemyLevel)}) × (1 - ${tracePercent(defenseReduction?.value)}) × (1 - ${tracePercent(defenseIgnore?.value)}))`}</TraceSection>}
+        {defense && <TraceSection title="Enemy DEF Multiplier" value={tracePercent(defense.value)} source={defense}>{enemyDefenseExpression(defense)}</TraceSection>}
         {resistance && <TraceSection title="Enemy RES Multiplier" value={tracePercent(resistance.value)} source={resistance}>{totalResistanceReduction === 0 ? `1 - ${tracePercent(baseResistance?.value)}` : Number(baseResistance?.value ?? 0) <= 0 ? `1 - (${tracePercent(baseResistance?.value)} - ${tracePercent(totalResistanceReduction)} / 2)` : effectiveResistance >= 0 ? `1 - ${tracePercent(baseResistance?.value)} + ${tracePercent(totalResistanceReduction)}` : `1 + (${tracePercent(-effectiveResistance)} / 2)`}</TraceSection>}
         {reduction && <TraceSection title="DMG Reduction Multiplier" value={tracePercent(reduction.value)} source={reduction}>1 - {tracePercent(1 - Number(reduction.value ?? 1))}</TraceSection>}
         {triggeredActions && <TraceSection title="Triggered Actions" value={traceNumber(triggeredActions.value)} source={triggeredActions}>{triggeredActions.children.map((entry) => traceNumber(entry.value)).join(' + ')}</TraceSection>}

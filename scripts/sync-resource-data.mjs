@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
+import { catalogVersion } from './patch-version.mjs'
 
-const version = '3.8'
+const version = await catalogVersion(process.argv[2])
 const base = `https://static.nanoka.cc/ww/${version}`
 const ascensionCaps = [20, 40, 50, 60, 70, 80]
 const skillTypes = ['Normal Attack', 'Resonance Skill', 'Forte Circuit', 'Resonance Liberation', 'Intro Skill']
@@ -17,7 +18,7 @@ const sourcesByTag = {
 
 async function load(path) {
   const url = `${base}/${path}.json`
-  const response = await fetch(url)
+  const response = await fetch(url, { signal: AbortSignal.timeout(30000) })
   if (!response.ok) throw new Error(`${url} returned ${response.status}`)
   return response.json()
 }

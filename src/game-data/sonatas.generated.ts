@@ -531,6 +531,36 @@ export const generatedSonataCatalog:GeneratedSonataCatalogEntry[]=[
         "description": "Healing a Resonator in the team increases the ATK of all Resonators in the team by 10% for 30s. Effects of the same name cannot be stacked. While the effect is active, if the Resonator gains Unison or triggers Unison Response, their ATK is further increased by 15%."
       }
     ]
+  },
+  {
+    "id": "39",
+    "name": "Thorns of Ambition",
+    "echoCount": 11,
+    "effects": [
+      {
+        "pieces": 2,
+        "description": "Fusion DMG + 10%"
+      },
+      {
+        "pieces": 5,
+        "description": "The Resonator gains Truce for 10s when they heal themselves. Inflicting Tune Concord - Shifting on an enemy grants the Resonator Compulsion for 10s. When the Resonator has both Truce and Compulsion, casting Outro Skill removes both Truce and Compulsion and increases the ATK of the incoming Resonator switched in with an Intro Skill by 40% for 15s or until they are switched out."
+      }
+    ]
+  },
+  {
+    "id": "40",
+    "name": "Vow for Tomorrow",
+    "echoCount": 11,
+    "effects": [
+      {
+        "pieces": 2,
+        "description": "Healing + 10%"
+      },
+      {
+        "pieces": 5,
+        "description": "When the Resonator heals Resonators in the team, they gain Dusk for 3s. Each time they deduct their HP, they gain Dawn for 3s. When they have both Dusk and Dawn, both are removed, and all the nearby Resonators in the team gain 0.01% All-Attribute DMG Bonus for every 0.1% Energy Regen the Resonator has, up to 25%. This effect lasts for 30s."
+      }
+    ]
   }
 ]
 export const generatedSonataIconSources:Record<string,string>={
@@ -570,5 +600,7 @@ export const generatedSonataIconSources:Record<string,string>={
   "Lamp of Nether Road": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconElementAttri/T_IconElementAttriJingran.webp",
   "Heart of Sworn Vigil": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconElementAttri/T_IconElementAttriXin.webp",
   "Flash of Electric Reflection": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconElementAttri/T_IconElementAttriThunderError.webp",
-  "Flower of Tinged Yearning": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconElementAttri/T_IconElementAttriCureA.webp"
+  "Flower of Tinged Yearning": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconElementAttri/T_IconElementAttriCureA.webp",
+  "Thorns of Ambition": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconElementAttri/T_IconElementAttriFireA3.webp",
+  "Vow for Tomorrow": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconElementAttri/T_IconElementAttriCureA1.webp"
 }

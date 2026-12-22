@@ -684,6 +684,17 @@ export const generatedWeaponSummaries:GeneratedWeaponSummary[]=[
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconWeapon/T_IconWeapon21010094_UI.webp"
   },
   {
+    "id": "21030086",
+    "name": "Meow",
+    "rarity": 5,
+    "type": "Pistols",
+    "baseAtk": 412,
+    "secondaryStat": "Energy Regen",
+    "secondaryStatValue": "77%",
+    "articleUrl": "https://ww.nanoka.cc/weapon/21030086",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconWeapon/T_IconWeapon21030086_UI.webp"
+  },
+  {
     "id": "21040046",
     "name": "Moongazer's Sigil",
     "rarity": 5,
@@ -693,6 +704,17 @@ export const generatedWeaponSummaries:GeneratedWeaponSummary[]=[
     "secondaryStatValue": "36%",
     "articleUrl": "https://ww.nanoka.cc/weapon/21040046",
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconWeapon/T_IconWeapon21040046_UI.webp"
+  },
+  {
+    "id": "21050126",
+    "name": "Nightmare's Desire",
+    "rarity": 5,
+    "type": "Rectifier",
+    "baseAtk": 587,
+    "secondaryStat": "Crit. Rate",
+    "secondaryStatValue": "24.3%",
+    "articleUrl": "https://ww.nanoka.cc/weapon/21050126",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconWeapon/T_IconWeapon21050126_UI.webp"
   },
   {
     "id": "21030064",
@@ -715,6 +737,17 @@ export const generatedWeaponSummaries:GeneratedWeaponSummary[]=[
     "secondaryStatValue": "18.2%",
     "articleUrl": "https://ww.nanoka.cc/weapon/21050027",
     "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconWeapon/T_IconWeapon21050036_UI.webp"
+  },
+  {
+    "id": "21010114",
+    "name": "Old Fang",
+    "rarity": 4,
+    "type": "Broadblade",
+    "baseAtk": 462,
+    "secondaryStat": "Crit. Rate",
+    "secondaryStatValue": "12.1%",
+    "articleUrl": "https://ww.nanoka.cc/weapon/21010114",
+    "iconSourceUrl": "https://static.nanoka.cc/assets/ww/UIResources/Common/Image/IconWeapon/T_IconWeapon21010114_UI.webp"
   },
   {
     "id": "21010023",

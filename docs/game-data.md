@@ -1,10 +1,27 @@
-# Game Data Verification
+# Game data and patch updates
 
 ## Current status
 
-The formula engine is pinned to the generated 3.6 catalog. All 62 characters, 122 weapons, 34 Sonatas, and 181 Echoes are classified by the coverage registry. Character attack targets are evaluated from the structured skill parameters in that dataset.
+The generated catalog records its game version in `src/game-data/catalog-provenance.generated.ts`. Character attack targets are evaluated from the structured skill parameters in that dataset. The separately reviewed combat registry records its own version and coverage. New or changed conditional mechanics require review before they can be relied on in rotations and equipment effects.
+
+See the [4.0 combat review](combat-4.0-review.md) for the source comparison, reviewed mechanics, and rotation assumptions for the new entries.
 
 The result sheet visibly labels its provenance as catalog-derived. That makes calculations reproducible from the pinned source, but does not mean they were independently verified against the current English in-game UI. Keep that distinction visible until the verification checklist is complete.
+
+## Refresh a game patch
+
+Run from the repository root with Node.js 22 or newer and an installed Chrome or Edge. On Windows, point `PATCH_BROWSER` to your browser executable.
+
+```powershell
+$env:PATCH_BROWSER = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+npm run data:sync:patch -- --latest
+```
+
+To regenerate a known released version, pass its major and minor version instead of `--latest`. The command stages the catalog, Ascension Planner costs, and scanner signatures before copying them into the checkout. It bumps both npm manifests to the new game major and minor with a site patch of zero.
+
+The **Prepare game patch update** workflow checks Kuro’s English maintenance notices every six hours on the default branch and waits until the posted maintenance end time. It can also be dispatched manually. When data is ready, download the `tacet-lab-game-patch` artifact and apply its diff from the checkout used by the workflow with `git apply --binary tacet-lab-game-patch.diff`. A source that is still missing required data causes the workflow to fail and retry on its next scheduled run. Once the catalog is updated on the default branch, scheduled checks with no newer version exit without an artifact.
+
+Review the catalog changes, signature weapon mappings, and any new or changed combat mechanics. Check the scanner against English gameplay captures when available and follow the verification checklist below. The existing site release workflow runs when the reviewed update reaches the default branch.
 
 ## Verification checklist
 

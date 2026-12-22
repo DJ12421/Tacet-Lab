@@ -35,15 +35,15 @@ function CatalogRarity({ rarity }: { rarity: number }) {
   return <b className={`rarity-${rarity}`} aria-label={`${rarity} stars`}>{'★'.repeat(rarity)}</b>
 }
 
-export function ArchiveCharacterCard({ item, tba, ...button }: CardButtonProps & { item: GeneratedCharacterSummary; tba?: boolean }) {
+export function ArchiveCharacterCard({ item, ...button }: CardButtonProps & { item: GeneratedCharacterSummary }) {
   return <ArchiveEntryCard {...button} kind="character" art={<CatalogImage src={item.iconSourceUrl} alt={item.name}/>}>
     <div><h2>{item.name}</h2><ElementIcon element={item.element}/></div>
     <p>{item.title}</p>
-    <footer><span>{item.weaponType}</span>{tba && <em className="archive-tba">TBA</em>}<CatalogRarity rarity={item.rarity}/></footer>
+    <footer><span>{item.weaponType}</span><CatalogRarity rarity={item.rarity}/></footer>
   </ArchiveEntryCard>
 }
 
-export function ArchiveWeaponCard({ item, tba, ...button }: CardButtonProps & { item: GeneratedWeaponSummary; tba?: boolean }) {
+export function ArchiveWeaponCard({ item, ...button }: CardButtonProps & { item: GeneratedWeaponSummary }) {
   return <ArchiveEntryCard {...button} kind="weapon" art={<>
     <CatalogImage src={item.iconSourceUrl} alt={item.name}/>
     <span className="archive-weapon-type-icon"><img src={weaponTypeIconSource(item.type)} alt=""/></span>
@@ -53,6 +53,6 @@ export function ArchiveWeaponCard({ item, tba, ...button }: CardButtonProps & { 
       <div><dt><img className="weapon-stat-icon" src={statIconSource('atk')} alt="" aria-hidden="true"/>ATK</dt><dd>{item.baseAtk}</dd></div>
       <div><dt><img className="weapon-stat-icon" src={weaponStatIconSource(item.secondaryStat)} alt="" aria-hidden="true"/>{item.secondaryStat}</dt><dd>{item.secondaryStatValue}</dd></div>
     </dl>
-    <footer><span>{item.type}</span>{tba && <em className="archive-tba">TBA</em>}<CatalogRarity rarity={item.rarity}/></footer>
+    <footer><span>{item.type}</span><CatalogRarity rarity={item.rarity}/></footer>
   </ArchiveEntryCard>
 }

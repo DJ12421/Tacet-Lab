@@ -93,6 +93,7 @@ export interface EchoInput {
 
 export interface EnemyInput {
   level: number
+  defenseLevel?: 1 | 2 | 3
   resistance: Readonly<Partial<Record<Element, number>>>
   damageReduction: number
   defenseReduction?: number

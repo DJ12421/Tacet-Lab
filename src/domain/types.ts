@@ -50,6 +50,7 @@ export interface RotationAction { id: string; timestamp: number; duration?: numb
 export interface BuffEffect { id: string; name: string; sourceBuildId: string; target: 'self' | 'next' | 'team'; triggerAttackId: string; duration: number; stat: StatKey | 'amplify'; value: number; stackingGroup: string }
 export interface EnemyConfig {
   level: number
+  defenseLevel?: import('./combat/enemy-defense').EnemyDefenseLevel
   cost?: 1 | 3 | 4
   statusStacks?: Partial<Record<import('./combat/contract').NegativeStatus, number>>
   electroRageStacks?: number
