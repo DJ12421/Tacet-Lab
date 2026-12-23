@@ -1,0 +1,127 @@
+name: Compare patch combat mechanics
+
+on:
+  workflow_call:
+    inputs:
+      release_commit:
+        required: true
+        type: string
+      open_pr:
+        required: true
+        type: boolean
+  workflow_dispatch:
+    inputs:
+      release_commit:
+        description: 'Full SHA of the default-branch commit that introduced the new game catalog'
+        required: true
+        type: string
+      open_pr:
+        description: 'Open a draft PR in addition to generating the comparison artifact'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: combat-review-${{ inputs.release_commit }}
+  cancel-in-progress: false
+
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.report.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check release commit
+        env:
+          RELEASE_COMMIT: ${{ inputs.release_commit }}
+        run: |
+          [[ "$RELEASE_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$RELEASE_COMMIT" HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/checkout@v4
+        with:
+          repository: ryanbenson/wuthering-waves-optimizer
+          path: references/wutheringtools
+          persist-credentials: false
+          sparse-checkout: |
+            src/characters
+            src/weapons
+            src/echoes
+            src/enemies
+            packages/formulas/src
+      - uses: actions/checkout@v4
+        with:
+          repository: ssjrunor/thewuwacalculator
+          path: references/thewuwacalculator
+          persist-credentials: false
+          sparse-checkout: public/data/live
+      - name: Generate comparison
+        id: report
+        env:
+          RELEASE_COMMIT: ${{ inputs.release_commit }}
+        run: |
+          node scripts/compare-patch-combat.mjs "$RELEASE_COMMIT" references/wutheringtools references/thewuwacalculator "$RUNNER_TEMP/combat-review.md"
+          version=$(sed -nE '1s/^# Wuthering Waves ([0-9]+\.[0-9]+) combat review$/\1/p' "$RUNNER_TEMP/combat-review.md")
+          [[ -n "$version" ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: combat-review-${{ steps.report.outputs.version }}
+          path: ${{ runner.temp }}/combat-review.md
+          if-no-files-found: error
+
+  open-draft:
+    if: inputs.open_pr
+    needs: compare
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_commit }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: combat-review-${{ needs.compare.outputs.version }}
+          path: ${{ runner.temp }}/combat-review
+      - name: Open draft PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.compare.outputs.version }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          RELEASE_COMMIT: ${{ inputs.release_commit }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+$ ]]
+          branch="codex/combat-review-$VERSION"
+          report="docs/combat-reviews/$VERSION.md"
+          existing=$(gh pr list --head "$branch" --base "$DEFAULT_BRANCH" --state all --json url --jq '.[0].url // empty')
+          if [[ -n "$existing" ]]; then
+            echo "Combat review already exists at $existing" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          remote=$(git ls-remote --heads origin "refs/heads/$branch")
+          if [[ -z "$remote" ]]; then
+            mkdir -p "$(dirname "$report")"
+            cp "$RUNNER_TEMP/combat-review/combat-review.md" "$report"
+            git add -- "$report"
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Compare combat mechanics for game $VERSION"
+            git push origin "HEAD:refs/heads/$branch"
+          else
+            git fetch --depth=2 origin "refs/heads/$branch"
+            [[ "$(git show -s --format=%P FETCH_HEAD)" == "$RELEASE_COMMIT" ]]
+            [[ "$(git diff --name-only "$RELEASE_COMMIT" FETCH_HEAD)" == "$report" ]]
+          fi
+          printf 'Review the [source comparison](%s) for Wuthering Waves %s.\n\nCheck the flagged mechanics against the English in-game UI before updating the combat registry. The automated draft contains the comparison report.\n' "$report" "$VERSION" > "$RUNNER_TEMP/combat-pr.md"
+          url=$(gh pr create --draft --head "$branch" --base "$DEFAULT_BRANCH" \
+            --title "Review Wuthering Waves $VERSION combat mechanics" --body-file "$RUNNER_TEMP/combat-pr.md")
+          echo "Combat review draft: $url" >> "$GITHUB_STEP_SUMMARY"

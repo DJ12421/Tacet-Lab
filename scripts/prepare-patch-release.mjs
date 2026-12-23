@@ -1,7 +1,7 @@
-import { execFileSync } from 'node:child_process'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { catalogVersion, comparePatchVersions } from './patch-version.mjs'
+import { atRevision, catalogRows, changedFields, combatCatalogs } from './patch-combat-candidates.mjs'
 
 const dataDir = 'src/game-data'
 const provenance = `${dataDir}/catalog-provenance.generated.ts`
@@ -9,32 +9,19 @@ const changelog = `${dataDir}/patch-changelog.generated.json`
 const reportDir = process.argv[2]
 if (!reportDir) throw new Error('Provide the directory for the draft announcement and review report')
 
-const fromHead = (file) => execFileSync('git', ['show', `HEAD:${file}`], { encoding:'utf8', maxBuffer:32 * 1024 * 1024 })
-const previous = await catalogVersion(fromHead(provenance).match(/"dataVersion":"([^"]+)"/)?.[1] ?? '')
+const previous = await catalogVersion(atRevision(provenance).match(/"dataVersion":"([^"]+)"/)?.[1] ?? '')
 const version = await catalogVersion()
 if (comparePatchVersions(version, previous) <= 0) throw new Error('Automatic releases require a newer game patch')
 
-function catalogRows(source, file) {
-  const rows = source.match(/\[\]=\s*(\[[\s\S]*?\n\])/)
-  if (!rows) throw new Error(`Cannot read generated catalog ${file}`)
-  return JSON.parse(rows[1])
-}
-
-const catalogs = [
-  { file:'characters', singular:'Resonator', plural:'Resonators', combatKeys:['attacks','skillIcons','skillTreeExtras','sequenceIcons'] },
-  { file:'weapons', singular:'weapon', plural:'weapons', combatKeys:['passiveEffects'] },
-  { file:'sonatas', singular:'Sonata', plural:'Sonatas', combatKeys:['effects'] },
-  { file:'echoes', singular:'Echo', plural:'Echoes', combatKeys:['skillDescription'] }
-]
-
+const catalogs = combatCatalogs.map(catalog => ({ ...catalog }))
 for (const catalog of catalogs) {
   const file = `${dataDir}/${catalog.file}.generated.ts`
-  const before = new Map(catalogRows(fromHead(file), file).map(row => [row.id, row]))
-  const after = new Map(catalogRows(await readFile(file, 'utf8'), file).map(row => [row.id, row]))
+  const before = catalogRows(atRevision(file), file)
+  const after = catalogRows(await readFile(file, 'utf8'), file)
   const missing = [...before.keys()].filter(id => !after.has(id))
   if (missing.length) throw new Error(`${file} lost existing IDs ${missing.join(', ')}. Review the upstream removal before releasing.`)
   catalog.added = [...after.values()].filter(row => !before.has(row.id))
-  catalog.changed = [...before.values()].filter(row => catalog.combatKeys.some(key => JSON.stringify(row[key]) !== JSON.stringify(after.get(row.id)[key])))
+  catalog.changed = [...after.values()].filter(row => before.has(row.id) && changedFields(catalog.fields, before.get(row.id), row).length)
 }
 
 const { version:siteVersion } = JSON.parse(await readFile('package.json', 'utf8'))

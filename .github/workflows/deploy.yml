@@ -144,3 +144,14 @@ jobs:
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+
+  combat-review:
+    if: needs.publish-patch.result == 'success'
+    needs: [verify, publish-patch]
+    uses: ./.github/workflows/combat-review.yml
+    permissions:
+      contents: write
+      pull-requests: write
+    with:
+      release_commit: ${{ needs.verify.outputs.revision }}
+      open_pr: true
