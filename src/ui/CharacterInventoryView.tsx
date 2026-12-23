@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { characterCatalog, echoCatalog, weaponCatalog, type CharacterCatalogEntry } from '../game-data'
 import { generatedSonataIconSources } from '../game-data/sonatas.generated'
 import { db } from '../storage/database'
@@ -57,6 +57,10 @@ export function CharacterInventory({ owned, weapons = [], echoes = [], builds = 
   const [weaponTypeFilter, setWeaponTypeFilter] = useState<string[]>(weaponTypes)
   const [rarities, setRarities] = useState<number[]>(characterRarities)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [addError, setAddError] = useState('')
+  const [refreshFailed, setRefreshFailed] = useState(false)
+  const addingRef = useRef(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const anyUnsavedChanges = useAnyUnsavedChanges()
   const deferred = useDeferredValue(query.toLowerCase())
@@ -101,9 +105,32 @@ export function CharacterInventory({ owned, weapons = [], echoes = [], builds = 
     return characterCatalog.filter((entry) => isSelectedGenderVariant(entry, roverGender) && !ownedNames.has(entry.name))
   }, [owned, roverGender])
   const add = async (catalogId: string) => {
-    await createOwnedCharacterWithDefaultWeapon(catalogId)
-    setPickerOpen(false)
-    await refresh()
+    if (addingRef.current || refreshFailed) return
+    addingRef.current = true
+    setAdding(true)
+    setAddError('')
+    try {
+      try {
+        await createOwnedCharacterWithDefaultWeapon(catalogId)
+      } catch (error) {
+        console.error('Could not add character to local inventory', error)
+        const detail = error && typeof error === 'object' && 'message' in error && typeof error.message === 'string'
+          ? error.message
+          : ''
+        setAddError(detail ? `Could not add character: ${detail} Try again or reload the page.` : 'Could not save this character to local storage. Try again or reload the page.')
+        return
+      }
+      try {
+        await refresh()
+      } catch (error) {
+        console.error('Character saved but inventory refresh failed', error)
+        setRefreshFailed(true)
+      }
+      setPickerOpen(false)
+    } finally {
+      addingRef.current = false
+      setAdding(false)
+    }
   }
   const selected = rows.find(({ item }) => item.id === selectedId)
 
@@ -111,7 +138,8 @@ export function CharacterInventory({ owned, weapons = [], echoes = [], builds = 
 
   return <>
     <PageHeader eyebrow="Your resonators" title="Characters" description="Open a character to inspect their loadout and team links."/>
-    <Panel className="owned-filter chip-toolbar character-roster-toolbar"><label className="search search-field"><Icon name="scan"/><input data-search="" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search characters..."/><span className="search-count" aria-live="polite">{visible.length}/{owned.length}</span><kbd>Ctrl K</kbd></label><FilterChips label="Element" hideLabel values={characterElements} selected={elements} onChange={setElements} renderValue={(value) => <ElementFilterIcon element={value}/>}/><FilterChips label="Weapon type" hideLabel values={weaponTypes} selected={weaponTypeFilter} onChange={setWeaponTypeFilter} renderValue={(value) => <img className="weapon-type-filter-icon" src={weaponTypeIconSource(value)} alt={value} title={value}/>}/><FilterChips label="Rarity" hideLabel values={characterRarities} selected={rarities} onChange={setRarities} renderValue={(value) => `${value} ★`}/><button type="button" className="primary" onClick={() => setPickerOpen(true)}><Icon name="plus"/>Add character</button></Panel>
+    <Panel className="owned-filter chip-toolbar character-roster-toolbar"><label className="search search-field"><Icon name="scan"/><input data-search="" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search characters..."/><span className="search-count" aria-live="polite">{visible.length}/{owned.length}</span><kbd>Ctrl K</kbd></label><FilterChips label="Element" hideLabel values={characterElements} selected={elements} onChange={setElements} renderValue={(value) => <ElementFilterIcon element={value}/>}/><FilterChips label="Weapon type" hideLabel values={weaponTypes} selected={weaponTypeFilter} onChange={setWeaponTypeFilter} renderValue={(value) => <img className="weapon-type-filter-icon" src={weaponTypeIconSource(value)} alt={value} title={value}/>}/><FilterChips label="Rarity" hideLabel values={characterRarities} selected={rarities} onChange={setRarities} renderValue={(value) => `${value} ★`}/><button type="button" className="primary" disabled={refreshFailed} onClick={() => { setAddError(''); setPickerOpen(true) }}><Icon name="plus"/>Add character</button></Panel>
+    {refreshFailed && <div className="notice error" role="alert">The character was saved, but the inventory could not refresh. Reload the page before adding another character.</div>}
     <div className="character-candy-grid">{visible.map(({ item, catalog, weapon, weaponEntry, equipped }) => {
       const openCharacter = () => { setSelectedId(item.id); onCharacterChange?.({ id: catalog.id, name: catalog.name }) }
       return <article className={`character-candy-card rarity-${catalog.rarity}`} key={item.id} role="button" tabIndex={0} onClick={openCharacter} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') openCharacter() }}>
@@ -121,6 +149,6 @@ export function CharacterInventory({ owned, weapons = [], echoes = [], builds = 
         <div className="candy-loadout"><LoadoutSquare className={weaponEntry ? `rarity-${weaponEntry.rarity}` : ''} label={weaponEntry?.name || 'Weapon'} image={weaponEntry?.iconSourceUrl} topLeft={weapon ? `${weapon.level}/90` : undefined} bottomRight={weapon ? `R${weapon.rank}` : undefined}/>{Array.from({ length: 5 }, (_, index) => { const echo = equipped[index]; const sonataIcon = echo ? generatedSonataIconSources[echo.sonata] : undefined; return <LoadoutSquare key={index} label={echo?.name || `Echo ${index + 1}`} image={echo ? echoCatalog.find((entry) => entry.name === echo.name)?.iconSourceUrl : undefined} topLeft={echo ? `+${echo.level}` : undefined} bottomRight={sonataIcon ? <img className="loadout-sonata-icon" src={sonataIcon} alt={echo?.sonata || ''}/> : undefined}/> })}</div>
       </article>
     })}</div>
-    {pickerOpen && <CharacterCatalogPicker entries={available} onSelect={(id) => void add(id)} onClose={() => setPickerOpen(false)}/>}
+    {pickerOpen && <CharacterCatalogPicker entries={available} onSelect={(id) => void add(id)} onClose={() => { if (!addingRef.current) setPickerOpen(false) }} selectionPending={adding} selectionError={addError}/>}
   </>
 }

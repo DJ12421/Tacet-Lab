@@ -49,8 +49,8 @@ describe('local account persistence', () => {
     expect(await db.teams.count()).toBe(0)
   })
 
-  it('creates a matching one-star Training weapon with every new character', async () => {
-    const catalog = characterCatalog.find((entry) => entry.name === 'Lucy')!
+  it.each(['Lucy', 'Anna', 'Aalto'])('creates a matching one-star Training weapon for %s', async (name) => {
+    const catalog = characterCatalog.find((entry) => entry.name === name)!
     const character = await createOwnedCharacterWithDefaultWeapon(catalog.id)
     const loadout = await db.equippedLoadouts.where('characterId').equals(character.id).first()
     const weapon = await db.weapons.get(loadout?.weaponId ?? '')
@@ -59,6 +59,24 @@ describe('local account persistence', () => {
     expect(weapon).toMatchObject({ level: 1, rank: 1, equippedBy: character.id })
     expect(weaponEntry).toMatchObject({ rarity: 1, type: catalog.weaponType })
     expect(weaponEntry?.name).toMatch(/^Training /)
+  })
+
+  it('rolls back the character and weapon if the loadout write fails', async () => {
+    const catalog = characterCatalog.find((entry) => entry.name === 'Anna')!
+    const fail = () => { throw new Error('Injected loadout write failure') }
+    db.equippedLoadouts.hook('creating', fail)
+    try {
+      await expect(createOwnedCharacterWithDefaultWeapon(catalog.id)).rejects.toThrow('Injected loadout write failure')
+      expect(await db.characters.count()).toBe(0)
+      expect(await db.weapons.count()).toBe(0)
+      expect(await db.equippedLoadouts.count()).toBe(0)
+    } finally {
+      db.equippedLoadouts.hook('creating').unsubscribe(fail)
+    }
+    await createOwnedCharacterWithDefaultWeapon(catalog.id)
+    expect(await db.characters.count()).toBe(1)
+    expect(await db.weapons.count()).toBe(1)
+    expect(await db.equippedLoadouts.count()).toBe(1)
   })
 
   it('backfills the displaced owner when an equipped weapon moves to another character', async () => {
