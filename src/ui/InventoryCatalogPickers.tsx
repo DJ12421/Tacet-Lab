@@ -14,9 +14,9 @@ const characterRarities = [5, 4]
 const weaponRarities = [5, 4, 3, 2, 1]
 const secondaryStats = ['Crit. Rate', 'Crit. DMG', 'ATK', 'DEF', 'HP', 'Energy Regen'].filter((stat) => generatedWeaponSummaries.some((item) => item.secondaryStat === stat))
 
-export function Picker({ title, query, setQuery, filters, children, onClose, weapon = false, eyebrow }: {
+export function Picker({ title, query, setQuery, filters, children, onClose, weapon = false, eyebrow, feedback, closeDisabled = false }: {
   title: string; query: string; setQuery: (value: string) => void; filters?: ReactNode
-  children: ReactNode; onClose: () => void; weapon?: boolean; eyebrow?: string
+  children: ReactNode; onClose: () => void; weapon?: boolean; eyebrow?: string; feedback?: ReactNode; closeDisabled?: boolean
 }) {
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
@@ -27,7 +27,7 @@ export function Picker({ title, query, setQuery, filters, children, onClose, wea
     onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
     <section className={'catalog-picker ' + (weapon ? 'weapon-catalog-picker' : 'character-catalog-picker')} role="dialog" aria-modal="true" aria-label={title}>
       <header>{eyebrow ? <div><span className="eyebrow">{eyebrow}</span><h2>{title}</h2></div> : <h2>{title}</h2>}
-        <button type="button" className="close" aria-label={weapon ? 'Close' : 'Close character picker'} onClick={onClose}>×</button>
+        <button type="button" className="close" aria-label={weapon ? 'Close' : 'Close character picker'} disabled={closeDisabled} onClick={onClose}>×</button>
       </header>
       <div className="catalog-picker-tools">
         <div data-live-tutorial-host=""/>
@@ -35,6 +35,7 @@ export function Picker({ title, query, setQuery, filters, children, onClose, wea
           <input data-search="" autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder={weapon ? 'Search weapons...' : 'Search by name...'}/><kbd>Ctrl K</kbd>
         </label>
         {filters}
+        {feedback}
       </div>
       <div className="catalog-picker-grid">{children}</div>
     </section>
@@ -43,7 +44,7 @@ export function Picker({ title, query, setQuery, filters, children, onClose, wea
 
 type CatalogPickerProps<Item> = { entries: readonly Item[]; onSelect: (id: string) => void; onClose: () => void; eyebrow?: string }
 
-export function CharacterCatalogPicker({ entries, onSelect, onClose, eyebrow }: CatalogPickerProps<GeneratedCharacterSummary>) {
+export function CharacterCatalogPicker({ entries, onSelect, onClose, eyebrow, selectionPending = false, selectionError }: CatalogPickerProps<GeneratedCharacterSummary> & { selectionPending?: boolean; selectionError?: string }) {
   const [query, setQuery] = useState('')
   const [selectedElements, setElements] = useState(elements)
   const [types, setTypes] = useState(weaponTypes)
@@ -51,12 +52,12 @@ export function CharacterCatalogPicker({ entries, onSelect, onClose, eyebrow }: 
   const search = query.toLowerCase()
   const visible = entries.filter((item) => selectedElements.includes(item.element) && types.includes(item.weaponType)
     && rarities.includes(item.rarity) && [item.name, item.element, item.weaponType].join(' ').toLowerCase().includes(search))
-  return <Picker title="Choose a character" eyebrow={eyebrow} query={query} setQuery={setQuery} onClose={onClose} filters={<div className="catalog-picker-filters">
+  return <Picker title="Choose a character" closeDisabled={selectionPending} feedback={selectionError ? <div className="notice error" role="alert">{selectionError}</div> : selectionPending ? <div className="notice" role="status">Adding character…</div> : undefined} eyebrow={eyebrow} query={query} setQuery={setQuery} onClose={onClose} filters={<div className="catalog-picker-filters">
     <FilterChips label="Element" values={elements} selected={selectedElements} onChange={setElements} renderValue={(value) => <ElementFilterIcon element={value}/>}/>
     <FilterChips label="Weapon type" values={weaponTypes} selected={types} onChange={setTypes} renderValue={(value) => <img className="weapon-type-filter-icon" src={weaponTypeIconSource(value)} alt={value} title={value}/>}/>
     <FilterChips label="Rarity" values={characterRarities} selected={rarities} onChange={setRarities} renderValue={(value) => value + ' ★'}/>
   </div>}>
-    {visible.map((item) => <button type="button" className={'catalog-choice character-choice rarity-' + item.rarity} key={item.id} onClick={() => onSelect(item.id)}>
+    {visible.map((item) => <button type="button" className={'catalog-choice character-choice rarity-' + item.rarity} key={item.id} disabled={selectionPending} onClick={() => onSelect(item.id)}>
       <img src={item.iconSourceUrl} alt=""/><span><strong>{item.name}</strong><small>{item.element} · {item.weaponType}</small><span className={item.rarity === 4 ? 'rarity-stars four-star' : 'rarity-stars'}>{'★'.repeat(item.rarity)}</span></span>
     </button>)}
     {!visible.length && <p>No characters match these filters.</p>}
