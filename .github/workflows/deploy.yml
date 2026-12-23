@@ -129,6 +129,13 @@ jobs:
             esac
           done
           git push origin "FETCH_HEAD:refs/heads/$DEFAULT_BRANCH"
+      - name: Show Discord announcement draft
+        run: |
+          {
+            printf '## Discord announcement draft\n\n```text\n'
+            cat "$RUNNER_TEMP/patch/announcement.md"
+            printf '\n```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.verify.result == 'success' && needs.verify.outputs.ready == 'true' && (needs.publish-patch.result == 'success' || needs.publish-patch.result == 'skipped') }}
