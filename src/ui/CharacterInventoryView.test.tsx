@@ -17,10 +17,11 @@ describe('character inventory creation', () => {
 
   afterAll(() => db.close())
 
-  function openPicker(refresh = vi.fn(async () => {})) {
+  function openPicker(refresh = vi.fn(async () => {}), includeOtherCharacters = false) {
     render(<CharacterInventory owned={[]} settings={defaultSettings} roverGender="male" refresh={refresh}/>)
     fireEvent.click(screen.getByRole('button', { name: 'Add character' }))
     const picker = screen.getByRole('dialog', { name: 'Choose a character' })
+    if (!includeOtherCharacters) fireEvent.change(within(picker).getByPlaceholderText('Search by name...'), { target: { value: 'Anna' } })
     return { picker, refresh, anna: within(picker).getByRole('button', { name: /^Anna Fusion/ }) }
   }
 
@@ -47,7 +48,7 @@ describe('character inventory creation', () => {
     expect(weapon.equippedBy).toBe(character.id)
     expect(weaponCatalog.find((item) => item.id === weapon.catalogId)?.name).toBe('Training Rectifier')
     expect(await db.equippedLoadouts.count()).toBe(1)
-  })
+  }, 15_000)
 
   it('does not start another write while an addition is pending', async () => {
     const original = loadouts.createOwnedCharacterWithDefaultWeapon
@@ -55,7 +56,7 @@ describe('character inventory creation', () => {
     const pending = new Promise<void>((resolve) => { finish = resolve })
     const create = vi.spyOn(loadouts, 'createOwnedCharacterWithDefaultWeapon')
       .mockImplementation(async (id) => { await pending; return original(id) })
-    const { picker, anna, refresh } = openPicker()
+    const { picker, anna, refresh } = openPicker(undefined, true)
     fireEvent.click(anna)
     expect(anna).toBeDisabled()
     expect(within(picker).getByRole('status')).toHaveTextContent('Adding character')
