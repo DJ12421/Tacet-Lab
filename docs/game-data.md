@@ -19,9 +19,11 @@ npm run data:sync:patch -- --latest
 
 To regenerate a known released version, pass its major and minor version instead of `--latest`. The command stages the catalog, Ascension Planner costs, and scanner signatures before copying them into the checkout. It bumps both npm manifests to the new game major and minor with a site patch of zero.
 
-The **Prepare game patch update** workflow checks Kuro’s English maintenance notices every six hours on the default branch and waits until the posted maintenance end time. It can also be dispatched manually. When data is ready, download the `tacet-lab-game-patch` artifact and apply its diff from the checkout used by the workflow with `git apply --binary tacet-lab-game-patch.diff`. A source that is still missing required data causes the workflow to fail and retry on its next scheduled run. Once the catalog is updated on the default branch, scheduled checks with no newer version exit without an artifact.
+**Verify and deploy GitHub Pages** checks Kuro’s English maintenance notices hourly on the default branch. It waits for the posted maintenance end time and fetches data for newer major/minor game versions. You can also run it manually with **Check for and publish a newer released game patch** selected.
 
-Review the catalog changes, signature weapon mappings, and any new or changed combat mechanics. Check the scanner against English gameplay captures when available and follow the verification checklist below. The existing site release workflow runs when the reviewed update reaches the default branch.
+A patch run verifies version alignment and checks that existing catalog IDs are present before updating the home changelog. After typechecking, tests, and the production build pass, it pushes the verified release commit and deploys that build to Pages in the same run. The `game-patch-release` artifact contains a Discord announcement draft and a review queue for new or changed combat entries. It does not send the announcement. Source or verification failures leave the site on its current release and the next scheduled run tries again. If the release commit reaches the default branch and Pages fails, the scheduler retries deployment of that commit.
+
+Use **Prepare game patch update** for a manual preview. Its `tacet-lab-game-patch` artifact contains a diff from the checkout used by that run. New and changed mechanics and signature weapon mappings still require review before they enter the combat registry or signature table. Check scanner behavior against English gameplay captures when available and follow the verification checklist below.
 
 ## Verification checklist
 

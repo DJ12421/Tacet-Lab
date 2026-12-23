@@ -5,48 +5,141 @@ on:
     branches: [master, main]
   pull_request:
     branches: [master, main]
+  schedule:
+    - cron: '27 * * * *'
   workflow_dispatch:
+    inputs:
+      check_for_patch:
+        description: 'Check for and publish a newer released game patch'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    outputs:
+      ready: ${{ steps.prepare.outputs.ready }}
+      patch: ${{ steps.prepare.outputs.patch }}
+      revision: ${{ steps.prepare.outputs.revision }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - name: Prepare release
+        id: prepare
+        env:
+          CHECK_FOR_PATCH: ${{ github.event_name == 'schedule' || inputs.check_for_patch == true }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ "$CHECK_FOR_PATCH" == true ]]; then
+            if [[ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+              echo 'Automatic game patches must run on the default branch.' >&2
+              exit 1
+            fi
+            npm run data:sync:patch -- --latest
+            if git diff --quiet -- src/game-data/catalog-provenance.generated.ts; then
+              version=$(node -p "require('./package.json').version")
+              if [[ "$(git log -1 --format=%s)" != "Release Tacet Lab $version (game patch)" ]]; then
+                exit 0
+              fi
+              live=$(curl -fsS --max-time 15 "https://dj12421.github.io/Tacet-Lab/game-patch-version.txt?run=$GITHUB_RUN_ID" || true)
+              if [[ "$live" == "$version" ]]; then
+                exit 0
+              fi
+              echo "The release commit for $version exists. Retrying its Pages deployment."
+            else
+              node scripts/prepare-patch-release.mjs "$RUNNER_TEMP"
+              version=$(node -p "require('./package.json').version")
+              git add -- package.json package-lock.json ':(glob)src/game-data/*.generated.ts' src/game-data/resources.generated.json src/game-data/patch-changelog.generated.json
+              git diff --cached --check
+              git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Release Tacet Lab $version (game patch)"
+              git bundle create "$RUNNER_TEMP/game-patch.bundle" HEAD "^$GITHUB_SHA"
+              echo 'patch=true' >> "$GITHUB_OUTPUT"
+              git show --format=short --histogram --stat HEAD >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          echo 'ready=true' >> "$GITHUB_OUTPUT"
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - run: npm ci
-      - if: github.event_name != 'pull_request'
+        if: steps.prepare.outputs.ready == 'true'
+      - if: steps.prepare.outputs.ready == 'true' && github.event_name != 'pull_request'
         run: python3 scripts/sync-character-substats.py
       - run: npm run typecheck
+        if: steps.prepare.outputs.ready == 'true'
       - run: npm test
-      - run: npm run build
-      - if: github.event_name != 'pull_request'
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - if: github.event_name != 'pull_request'
+        if: steps.prepare.outputs.ready == 'true'
+      - name: Build site
+        if: steps.prepare.outputs.ready == 'true'
+        env:
+          BUILD_REVISION: ${{ steps.prepare.outputs.revision }}
+        run: |
+          GITHUB_SHA="$BUILD_REVISION" npm run build
+          node -p "require('./package.json').version" > dist/game-patch-version.txt
+      - if: steps.prepare.outputs.ready == 'true' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+      - if: steps.prepare.outputs.patch == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: game-patch-release
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/game-patch.bundle
+            ${{ runner.temp }}/announcement.md
+            ${{ runner.temp }}/combat-review.md
+
+  publish-patch:
+    if: needs.verify.outputs.patch == 'true'
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: game-patch-release
+          path: ${{ runner.temp }}/patch
+      - name: Push verified patch commit
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          VERIFIED_REVISION: ${{ needs.verify.outputs.revision }}
+        shell: bash
+        run: |
+          [[ "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]]
+          git fetch "$RUNNER_TEMP/patch/game-patch.bundle" HEAD
+          [[ "$(git rev-list --parents -1 FETCH_HEAD)" == "$VERIFIED_REVISION $GITHUB_SHA" ]]
+          git diff --name-only "$GITHUB_SHA" FETCH_HEAD | while IFS= read -r file; do
+            case "$file" in
+              src/game-data/*/*) echo "Unexpected release file: $file" >&2; exit 1 ;;
+              package.json|package-lock.json|src/game-data/*.generated.ts|src/game-data/resources.generated.json|src/game-data/patch-changelog.generated.json) ;;
+              *) echo "Unexpected release file: $file" >&2; exit 1 ;;
+            esac
+          done
+          git push origin "FETCH_HEAD:refs/heads/$DEFAULT_BRANCH"
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.verify.result == 'success' && needs.verify.outputs.ready == 'true' && (needs.publish-patch.result == 'success' || needs.publish-patch.result == 'skipped') }}
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    needs: verify
+    needs: [verify, publish-patch]
     steps:
       - name: Deploy
         id: deployment

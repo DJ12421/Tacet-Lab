@@ -1,8 +1,6 @@
 name: Prepare game patch update
 
 on:
-  schedule:
-    - cron: '27 */6 * * *'
   workflow_dispatch:
     inputs:
       version:

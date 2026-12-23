@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { generatedCharacterSummaries as characterCatalog } from '../game-data/character-summaries.generated'
 import { generatedWeaponSummaries as weaponCatalog } from '../game-data/weapon-summaries.generated'
+import patchChangelog from '../game-data/patch-changelog.generated.json'
 import type { AppSettings, AppView, Build, Echo, OwnedCharacter, OwnedWeapon, Team } from '../domain/types'
 import { getSettings, saveSettings } from '../storage/database'
 import { EchoWaveform } from './EchoWaveform'
@@ -42,6 +43,8 @@ const quickStarts = [
 ]
 
 const changelogEntries = [
+  ...patchChangelog,
+  { hash: '', date: 'Dec 23, 2026', title: 'Automatically update the catalog, Echo Scanner, and Ascension Planner after a new game patch passes release checks' },
   { hash: '', date: 'Dec 22, 2026', title: 'Version 4.0.0 adds Anna, Lucielle, three weapons, two Sonatas, and 22 Echoes' },
   { hash: '', date: 'Dec 22, 2026', title: 'Calculate Anna’s and Lucielle’s combat actions, healing, and buffs, including Tune Concord damage that bypasses enemy DEF' },
   { hash: '', date: 'Dec 22, 2026', title: 'Set enemy Defense Levels 1–3 in Teams for damage previews, rotations, and optimization' },
@@ -189,7 +192,7 @@ const changelogEntries = [
   { hash: '1b23720', date: 'Jul 12, 2026', title: 'Add Echo data and update scanner support' },
   { hash: '6abe006', date: 'Jul 12, 2026', title: 'Enable GitHub Pages setup' },
   { hash: '88384ae', date: 'Jul 12, 2026', title: 'Initial Tacet Lab implementation' }
-]
+].sort((left, right) => Date.parse(right.date) - Date.parse(left.date))
 
 export function HomeView({ echoes, characters, builds, teams, roverGender, navigate }: HomeViewProps) {
   const [showAllChanges, setShowAllChanges] = useState(false)
